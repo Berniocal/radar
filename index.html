@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#080f18"><title>RoadLab – automatické měření aut</title>
+<style>
+:root{color-scheme:dark;--bg:#070d13;--panel:#111b26;--panel2:#1a2939;--line:#344c61;--txt:#f2f8fd;--muted:#a5b9c8;--cyan:#79edff;--green:#a8ffd1;--amber:#ffdd95;--red:#ff7774}
+*{box-sizing:border-box}
+html,body{height:100%;width:100%;overflow:hidden;margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif}
+button,input,select{font:inherit}button{color:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #9eeefe;outline-offset:3px}
+.shell,.view{position:relative;width:100%;height:100vh;height:100dvh;overflow:hidden;background:#101c28;isolation:isolate}
+.view:before{content:'';position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(2,8,14,.77) 0%,rgba(2,8,14,.20) 22%,transparent 38%,transparent 60%,rgba(3,10,18,.3) 76%,rgba(3,10,18,.91) 100%)}
+.view canvas{position:absolute;z-index:0;inset:0;width:100%;height:100%;object-fit:cover}
+.view #overlay{z-index:2;touch-action:manipulation}
+.empty{position:absolute;z-index:1;inset:0;display:grid;place-content:center;text-align:center;padding:20px;color:#d4e2ee;pointer-events:none;background:radial-gradient(circle at 50% 45%,#253a4d 0%,#101b29 60%,#080e17 100%)}
+.empty .icon{font-size:48px;color:var(--cyan);margin-bottom:8px}.empty strong{font-size:20px}.empty small{display:block;margin-top:10px;color:#b1c7d8;max-width:260px}
+.topbar{position:absolute;z-index:6;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}
+.brand-stack{display:flex;flex-direction:column;gap:4px;min-width:0;padding:1px 0}.brand{font-weight:950;font-size:18px;letter-spacing:1.6px;text-shadow:0 1px 8px #000a;line-height:1.1}.brand span{color:var(--cyan)}
+.pill{display:inline-flex;align-self:flex-start;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:99px;background:#08131cbd;border:1px solid #e0fbff25;padding:3px 8px;color:#cbe0ec;font-size:10px;backdrop-filter:blur(7px)}
+.quick-actions{display:flex;align-items:center;gap:7px;pointer-events:auto}
+.quick{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:43px;height:43px;padding:4px 8px;border:1px solid #c6e5f54c;border-radius:13px;color:var(--txt);background:#0c1b29d9;box-shadow:0 4px 18px #0006;backdrop-filter:blur(14px)}
+.quick svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.quick .tiny{font-size:8px;line-height:1;letter-spacing:.6px;color:#bdcedc;font-weight:700}.quick strong{font-size:16px;line-height:1.1;font-weight:900;color:var(--cyan)}.quick.active{border-color:var(--cyan);color:var(--cyan);background:#12424cde}
+.hudtop{position:absolute;z-index:3;left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));top:calc(69px + env(safe-area-inset-top));display:flex;gap:5px;flex-wrap:wrap;pointer-events:none}
+.status{border-radius:6px;background:#06131ccb;color:#d1e7f2;border:1px solid #ffffff20;padding:3px 6px;font:9px/1.25 ui-monospace,SFMono-Regular,monospace;backdrop-filter:blur(5px)}
+.alert{position:absolute;z-index:5;left:50%;bottom:calc(148px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(88%,430px);background:#ba2729eb;border:2px solid #ffc4ac;border-radius:13px;padding:10px;text-align:center;font-weight:900;font-size:clamp(15px,3.5vw,24px);box-shadow:0 0 25px #ea424488;display:none;pointer-events:none}.alert.on{display:block}
+.bottombar{position:absolute;z-index:5;left:0;right:0;bottom:0;padding:4px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:9px;pointer-events:none}
+.top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;pointer-events:none}
+.metric{border-radius:14px;border:1px solid #c7eaf42c;background:#0b1a29db;backdrop-filter:blur(12px);padding:8px 10px;min-width:0;box-shadow:0 3px 16px #0005}
+.metric .k{font-size:10px;line-height:1.25;text-transform:uppercase;letter-spacing:.55px;color:#b6cbd7;white-space:nowrap}
+.metric .value{font-size:clamp(23px,4.5vw,36px);font-weight:850;line-height:1.22;white-space:nowrap;font-variant-numeric:tabular-nums;color:#f4fbff}
+.metric .unit{font-weight:550;font-size:11px;color:#a9c2ce;margin-left:3px}.metric .value.danger{color:var(--red)}
+.controls{display:flex;align-items:center;gap:8px;pointer-events:auto;min-height:42px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #6582997a;border-radius:12px;background:#192c40;color:#e8f5fd;padding:10px 14px;font-weight:750;font-size:13px;min-height:43px}
+.btn.primary{background:var(--cyan);color:#061c29;border-color:var(--cyan)}.btn.warn{background:#311a23;border-color:#b76669;color:#ffcece}.btn.active{background:#1a5661;border-color:var(--cyan)}
+.controls .btn{backdrop-filter:blur(12px);box-shadow:0 3px 15px #0005}
+.controls .btn:disabled{display:none}.controls #cameraStart,.controls #stop{flex:1}.controls #vehiclesToggle{flex:0 0 auto;background:#102234d9}.count{display:inline-grid;place-items:center;min-width:23px;height:23px;padding:0 5px;border-radius:999px;background:#2f5364;font-size:12px;font-weight:850}
+.shade{position:fixed;z-index:10;inset:0;background:#0008;backdrop-filter:blur(3px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s}
+.shade.open{opacity:1;visibility:visible;pointer-events:auto}
+.drawer{position:fixed;z-index:11;inset:auto 0 0 0;max-height:min(85dvh,850px);overflow:auto;overscroll-behavior:contain;border:1px solid #47627a;border-bottom:none;border-radius:22px 22px 0 0;background:linear-gradient(#182737,#0b1722);box-shadow:0 -15px 45px #000b;padding:16px 18px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:transform .24s ease,visibility .24s;scrollbar-color:#486075 transparent}
+.drawer.open{visibility:visible;transform:translateY(0)}
+.drawer-head{position:sticky;top:-16px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 13px;margin:-10px 0 12px;background:#182737ee;border-bottom:1px solid #345066}
+.drawer-head h2{font-size:20px;letter-spacing:-.3px;margin:0}.close-drawer{width:38px;height:38px;border:1px solid #64819780;background:#233749;color:#e7f6fc;border-radius:11px;font-size:23px;line-height:1}
+.drawer h3{font-size:14px;margin:18px 0 8px}.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.settings .wide{grid-column:1/-1}
+.field{min-width:0}label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.field select,.field input{width:100%;border:1px solid #507087;border-radius:10px;background:#071521;color:var(--txt);padding:11px;font-size:15px;min-height:43px}
+.switch{display:flex;gap:9px;align-items:center;font-size:14px;color:#d9e8f0;margin:0}.switch input{width:18px;height:18px;accent-color:#7ae3f5}.help{font-size:12px;color:var(--muted);margin:9px 0 0}.msg{border-left:3px solid var(--amber);border-radius:8px;background:#352b21;color:#ffe7c0;padding:10px 12px;font-size:12px;margin-top:16px}
+.calRow{display:flex;gap:9px;align-items:end}.calRow .field{flex:1}.calRow .btn{flex:0 0 auto}
+.mini{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:13px}.foot{margin-top:12px;color:var(--muted);font-size:12px}
+.objects{display:flex;flex-direction:column;gap:8px;max-height:none;overflow:visible}.object{display:grid;grid-template-columns:31px 1fr auto;gap:10px;align-items:center;border-radius:12px;border:1px solid #425d71;background:#101f2d;padding:9px;cursor:pointer}.num{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#244d60;color:#b8f8ff;font-size:12px;font-weight:850}.objtitle{font-weight:750}.objmeta{font-size:11px;color:var(--muted)}.objval{font-size:23px;font-weight:850;text-align:right;line-height:1.1;font-variant-numeric:tabular-nums}.objval small{font-size:11px;color:var(--muted);font-weight:450}
+#toast{position:fixed;z-index:20;left:50%;bottom:calc(168px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(93vw,570px);width:max-content;background:#213c4edb;border:1px solid #96bbd1;border-radius:10px;color:#fff;padding:10px 13px;text-align:center;font-size:13px;box-shadow:0 7px 20px #0008;display:none;pointer-events:none}#toast.on{display:block}
+@media(min-width:690px){.drawer{left:auto;right:0;top:0;bottom:0;width:min(410px,95vw);height:100dvh;max-height:none;border-radius:20px 0 0 20px;border:1px solid #47627a;padding-top:20px;transform:translateX(106%)}.drawer.open{transform:translateX(0)}.drawer-head{top:-20px;margin-top:-14px}.bottombar{max-width:790px;left:50%;transform:translateX(-50%);width:100%}.topbar{padding:calc(14px + env(safe-area-inset-top)) 20px 0}}
+@media(max-width:420px){.metric{padding:8px 7px}.metric .k{font-size:9px}.metric .value{font-size:clamp(21px,6vw,27px)}.metric .unit{font-size:10px}.quick{min-width:41px;height:41px}.brand{font-size:16px}.quick-actions{gap:5px}.controls .btn{font-size:12px;padding:9px 11px}.hudtop{top:calc(66px + env(safe-area-inset-top))}}
+@media(orientation:landscape) and (max-height:520px){.topbar{padding-top:calc(5px + env(safe-area-inset-top))}.hudtop{top:calc(52px + env(safe-area-inset-top))}.bottombar{padding-bottom:calc(4px + env(safe-area-inset-bottom));gap:4px}.metric{padding:4px 9px}.metric .value{font-size:22px}.metric .k{font-size:9px}.controls .btn{min-height:35px;padding:5px 12px}.alert{bottom:98px}.drawer{max-height:96dvh}.top{max-width:570px;margin:0 auto;width:100%}.controls{justify-content:center}}
+@media(prefers-reduced-motion:reduce){.drawer,.shade{transition:none}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <div class="view" id="view">
+    <canvas id="picture" width="640" height="360" aria-label="Obraz kamery nebo simulace"></canvas>
+    <canvas id="overlay" width="640" height="360" aria-label="Označená vozidla a jejich naměřené hodnoty"></canvas>
+    <div class="empty" id="empty"><div class="icon">◉</div><strong>Připraveno k měření</strong><small>Spusť kameru, nebo v nastavení zapni simulaci.</small></div>
+    <div class="topbar">
+      <div class="brand-stack"><div class="brand">ROAD<span>LAB</span><span style="font-size:9px;color:#a6bece;letter-spacing:0;vertical-align:middle;font-weight:600"> BETA</span></div><span id="runBadge" class="pill">● Neaktivní</span></div>
+      <nav class="quick-actions" aria-label="Rychlé ovládání">
+        <button id="gapToggle" class="quick" type="button" aria-label="Přepnout bezpečný odstup ze 3 na 2 sekundy" title="Přepnout odstup 2/3 sekundy"><span class="tiny">ODSTUP</span><strong id="gapToggleValue">3 s</strong></button>
+        <button id="calibrationToggle" class="quick" type="button" aria-label="Otevřít kalibraci" aria-controls="calibrationPanel" aria-expanded="false" title="Kalibrace"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
+        <button id="settingsToggle" class="quick" type="button" aria-label="Otevřít nastavení" aria-controls="settingsPanel" aria-expanded="false" title="Nastavení"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="#0c1b29"/><circle cx="15" cy="12" r="2" fill="#0c1b29"/><circle cx="10" cy="17" r="2" fill="#0c1b29"/></svg></button>
+      </nav>
+    </div>
+    <div class="hudtop"><span class="status" id="modeBadge">REŽIM: —</span><span class="status" id="gpsBadge">GPS: —</span><span class="status" id="modelBadge">DETEKCE: —</span></div>
+    <div class="alert" id="alert">POZOR: MALÝ ODSTUP!</div>
+    <div class="bottombar">
+      <div class="top" aria-label="Aktuální údaje">
+        <div class="metric"><div class="k">Moje rychlost</div><div class="value" id="ownSpeed">—<span class="unit">km/h</span></div></div>
+        <div class="metric"><div class="k">Auto přede mnou</div><div class="value" id="leadDistance">—<span class="unit">m</span></div></div>
+        <div class="metric"><div class="k">Časový odstup</div><div class="value" id="headway">—<span class="unit">s</span></div></div>
+      </div>
+      <div class="controls">
+        <button id="cameraStart" class="btn primary">▶ Spustit kameru a GPS</button>
+        <button id="stop" class="btn warn" disabled>■ Zastavit</button>
+        <button id="vehiclesToggle" type="button" class="btn" aria-label="Otevřít seznam sledovaných vozidel" aria-controls="vehiclesPanel" aria-expanded="false">Auta <span id="count" class="count">0</span></button>
+      </div>
+    </div>
+  </div>
+  <div id="drawerBackdrop" class="shade" aria-hidden="true"></div>
+  <aside id="settingsPanel" class="drawer" role="dialog" aria-label="Nastavení měření" aria-modal="true" aria-hidden="true">
+    <div class="drawer-head"><h2>Nastavení</h2><button type="button" class="close-drawer" aria-label="Zavřít nastavení">×</button></div>
+    <div class="settings">
+      <div class="field wide"><label for="mode">Způsob rozpoznání</label><select id="mode"><option value="auto">Automaticky den / noc</option><option value="day">Den – AI / SPZ / šířka</option><option value="night">Noc – SPZ / světla / AI</option></select></div>
+      <select id="gap" hidden aria-label="Požadovaný časový odstup"><option value="2">2</option><option value="3" selected>3</option></select>
+      <div class="field"><label for="carWidth">Průměrná šířka vozidla (m)</label><input id="carWidth" type="number" min="1.3" max="2.5" step="0.05" value="1.80"></div>
+      <div class="field"><label for="lightsWidth">Rozteč středů světel (m) – záloha</label><input id="lightsWidth" type="number" min="0.75" max="2.2" step="0.05" value="1.35"></div>
+      <div class="field"><label for="fov">Vodorovný úhel kamery (°)</label><input id="fov" type="number" min="35" max="100" step="1" value="65"></div>
+      <div class="field"><label for="sound">Výstražný zvuk</label><label class="switch"><input id="sound" type="checkbox" checked> Zvuk a vibrace</label></div>
+    </div>
+    <h3>Zkušební režim</h3>
+    <button id="simStart" class="btn" style="width:100%;">◈ Spustit simulaci bez kamery</button>
+    <button id="mute" class="btn" type="button" style="width:100%;margin-top:9px">♪ Zvuk zapnut</button>
+    <div class="mini"><span id="focalLabel">Optika: přibližná</span> • <span id="statusDetail">Připraveno</span></div>
+    <div class="msg">Experimentální odhad, nikoli radar ani bezpečnostní asistent. Při řízení neovládej telefon. Upevni jej stabilně a změny nastavení prováděj pouze při stání nebo jako spolujezdec.</div>
+    <p class="foot">Automatické vyhledávání aut využívá COCO-SSD (TensorFlow.js); první načtení modelu vyžaduje internet. SPZ se hledá obrazovou analýzou bez samostatného modelu na značky, takže ji nemusí nalézt. Bez spolehlivé detekce se rychlost nezobrazí. GPS i kamera vyžadují HTTPS a povolení. V zatáčkách, při předjíždění, v noci i za deště může měření výrazně chybovat.</p>
+  </aside>
+  <aside id="calibrationPanel" class="drawer" role="dialog" aria-label="Kalibrace kamery" aria-modal="true" aria-hidden="true">
+    <div class="drawer-head"><h2>Kalibrace</h2><button type="button" class="close-drawer" aria-label="Zavřít kalibraci">×</button></div>
+    <p class="help">Bez ručního označování: aplikace sama vybere nejbližší vozidlo uprostřed obrazu. Pokud stojíš za autem ve známé vzdálenosti, můžeš zpřesnit ohniskovou vzdálenost kamery. Za jízdy žádné ovládání neprováděj.</p>
+    <h3>Kalibrace ze známé vzdálenosti (při stání)</h3>
+    <label for="knownDistance">Skutečná vzdálenost od vybraného auta (m)</label>
+    <div class="calRow"><div class="field"><input id="knownDistance" type="number" min="2" max="200" step="0.5" value="10"></div><button class="btn primary" id="calibrate">Kalibrovat</button></div>
+    <p class="foot">Šířka SPZ se měří automaticky, pokud je dostatečně čitelný její obrys. Jinak se použijí krajní světla nebo šířka auta. Nemusíš nic označovat.</p>
+  </aside>
+  <aside id="vehiclesPanel" class="drawer" role="dialog" aria-label="Naměřená vozidla" aria-modal="true" aria-hidden="true">
+    <div class="drawer-head"><h2>Naměřená vozidla</h2><button type="button" class="close-drawer" aria-label="Zavřít seznam">×</button></div>
+    <p class="help" style="margin:0 0 12px">Každé automaticky sledované vozidlo má vlastní rámeček, vzdálenost a odhad rychlosti. Auto pro hlídání odstupu se vybírá automaticky podle polohy uprostřed vozovky.</p>
+    <div id="objects" class="objects"><p class="help">Zatím nejsou žádná měření.</p></div>
+  </aside>
+</main>
+<div role="status" aria-live="polite" id="toast"></div>
+<video id="rawVideo" playsinline muted autoplay style="display:none"></video>
+<script>
+(()=>{'use strict';
+const $=s=>document.getElementById(s),photo=$('picture'),pc=photo.getContext('2d',{willReadFrequently:true}),overlay=$('overlay'),oc=overlay.getContext('2d'),video=$('rawVideo');
+function stageSize(){const aspect=Math.max(.38,Math.min(3.2,window.innerWidth/Math.max(1,window.innerHeight)));const area=aspect<.9?420000:230400;const w=Math.round(Math.sqrt(area*aspect)/2)*2;return {w,h:Math.round((area/w)/2)*2}}
+let {w:W,h:H}=stageSize();photo.width=overlay.width=W;photo.height=overlay.height=H;let stageAspect=W/H;
+
+const E={own:$('ownSpeed'),dist:$('leadDistance'),gap:$('headway'),obj:$('objects'),count:$('count'),alert:$('alert'),mode:$('modeBadge'),gps:$('gpsBadge'),model:$('modelBadge'),detail:$('statusDetail'),badge:$('runBadge'),empty:$('empty'),toast:$('toast')};
+const PKEY='roadlab-cz-v01'; let cfg={},state='idle',stream=null,watchId=null,frameReq=0,processBusy=false,lastProcess=0,aiModel=null,aiLoadPromise=null,tracks=[],nextId=1,selectedId=null,toastTimer=null,audio=null,lastAlarm=0,headwaySeconds=null,simT0=0,activeMode='day',gps={speed:null,accuracy:null,time:0,lastPos:null},simSpeed=78,calibFocal=null,seq=0;
+function num(id,def,min,max){let v=Number($(id).value);return Number.isFinite(v)&&v>=min&&v<=max?v:def}
+function refreshCfg(){cfg={mode:$('mode').value,gap:num('gap',3,2,3),carWidth:num('carWidth',1.8,1.3,2.5),lightsWidth:num('lightsWidth',1.35,.75,2.2),fov:num('fov',65,35,100),sound:$('sound').checked};persist();updateFocal()}
+function persist(){try{localStorage.setItem(PKEY,JSON.stringify({mode:cfg.mode,gap:cfg.gap,carWidth:cfg.carWidth,lightsWidth:cfg.lightsWidth,fov:cfg.fov,sound:cfg.sound,calibFocal:calibFocal===null?null:calibFocal*640/W}))}catch(e){}}
+function loadCfg(){try{let p=JSON.parse(localStorage.getItem(PKEY)||'{}');for(let k of ['mode','gap','carWidth','lightsWidth','fov'])if(p[k]!=null)$(k).value=p[k];if(typeof p.sound==='boolean')$('sound').checked=p.sound;calibFocal=Number.isFinite(p.calibFocal)&&p.calibFocal>0?p.calibFocal*W/640:null}catch(e){}refreshCfg()}
+let videoCropFactor=1;
+function focal(){return calibFocal || (W*videoCropFactor)/(2*Math.tan(cfg.fov*Math.PI/360))}function updateFocal(){$('focalLabel').textContent='f = '+Math.round(focal())+' px '+(calibFocal?'(kalibrováno)':'(odhad FOV)')}
+function msg(s){E.toast.textContent=s;E.toast.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>E.toast.classList.remove('on'),3900)}
+function gpsValid(){return state==='sim'||(gps.speed!==null&&Date.now()-gps.time<5000&&gps.accuracy!==null&&gps.accuracy<65)}
+function ownMs(){return state==='sim'?simSpeed/3.6:gpsValid()?gps.speed:null}
+function startGPS(){if(!navigator.geolocation){msg('GPS v tomto prohlížeči není dostupná');return}watchId=navigator.geolocation.watchPosition(p=>{let c=p.coords,s=Number.isFinite(c.speed)&&c.speed>=0?c.speed:null;if(s===null&&gps.lastPos&&c.accuracy<35&&gps.lastPos.accuracy<35){const dt=(p.timestamp-gps.lastPos.time)/1000;if(dt>=2&&dt<=15){const d=haversine(c.latitude,c.longitude,gps.lastPos.lat,gps.lastPos.lng);if(d>Math.max(3,c.accuracy*.5))s=d/dt}}gps.lastPos={lat:c.latitude,lng:c.longitude,time:p.timestamp,accuracy:c.accuracy};if(s!==null)gps.speed=gps.speed===null?s:0.56*s+0.44*gps.speed;gps.accuracy=c.accuracy;gps.time=Date.now()},e=>{E.gps.textContent='GPS: '+(e.code===1?'bez povolení':'bez signálu');gps.speed=null},{enableHighAccuracy:true,maximumAge:1000,timeout:12000})}
+function haversine(a,b,c,d){let rad=Math.PI/180,x=(c-a)*rad,y=(d-b)*rad,t=Math.sin(x/2)**2+Math.cos(a*rad)*Math.cos(c*rad)*Math.sin(y/2)**2;return 12742000*Math.atan2(Math.sqrt(t),Math.sqrt(1-t))}
+function script(url){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=url;s.onload=res;s.onerror=()=>rej(new Error('Nepodařilo se stáhnout AI knihovnu'));document.head.append(s)})}
+async function ensureModel(){if(aiModel)return aiModel;if(aiLoadPromise)return aiLoadPromise;aiLoadPromise=(async()=>{E.model.textContent='AI: stahuji model';await script('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');await script('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2/dist/coco-ssd.min.js');if(window.tf&&window.tf.ready)await window.tf.ready();aiModel=await window.cocoSsd.load({base:'lite_mobilenet_v2'});E.model.textContent='AI: připravena';return aiModel})();try{return await aiLoadPromise}catch(e){aiLoadPromise=null;E.model.textContent='AI: nedostupná';msg('Denní AI není dostupná: '+e.message);throw e}}
+function stop(){state='idle';if(stream){stream.getTracks().forEach(x=>x.stop());stream=null}if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}cancelAnimationFrame(frameReq);frameReq=0;tracks=[];selectedId=null;gps={speed:null,accuracy:null,time:0,lastPos:null};pc.clearRect(0,0,W,H);oc.clearRect(0,0,W,H);E.badge.textContent='● Neaktivní';E.empty.style.display='grid';E.model.textContent='DETEKCE: —';E.gps.textContent='GPS: —';E.mode.textContent='REŽIM: —';E.alert.classList.remove('on');$('stop').disabled=true;$('cameraStart').disabled=false;$('simStart').disabled=false;updateHUD()}
+async function startCamera(){stop();if(!navigator.mediaDevices?.getUserMedia){msg('Pro kameru otevři stránku přes HTTPS a povol přístup.');return}state='camera';try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}}});video.srcObject=stream;await video.play();startGPS();uiStarted('● Kamera běží');frameReq=requestAnimationFrame(loop);ensureModel().catch(()=>{});}catch(e){stop();msg('Kameru se nepodařilo spustit: '+e.message)}}
+function startSim(){stop();state='sim';simT0=performance.now();simSpeed=78;uiStarted('● Simulace');frameReq=requestAnimationFrame(loop)}
+function uiStarted(s){E.badge.textContent=s;if(state==='sim')E.model.textContent='DETEKCE: SIM';E.empty.style.display='none';$('cameraStart').disabled=true;$('simStart').disabled=true;$('stop').disabled=false}
+function drawSource(){if(state==='camera'){if(video.readyState<2)return false;const vw=video.videoWidth,vh=video.videoHeight,target=W/H;if(!vw||!vh)return false;let sx=0,sy=0,sw=vw,sh=vh;if(vw/vh>target){sw=vh*target;sx=(vw-sw)/2}else{sh=vw/target;sy=(vh-sh)/2}videoCropFactor=vw/sw;pc.drawImage(video,sx,sy,sw,sh,0,0,W,H);return true}if(state==='sim'){videoCropFactor=1;drawSimulation();return true}return false}
+function drawSimulation(){
+let t=(performance.now()-simT0)/1000,night=cfg.mode==='night',horizon=H*.46;
+let sky=pc.createLinearGradient(0,0,0,H);sky.addColorStop(0,night?'#07111c':'#78a3bb');sky.addColorStop(.52,night?'#152535':'#c0d5dc');sky.addColorStop(1,night?'#222b31':'#708592');pc.fillStyle=sky;pc.fillRect(0,0,W,H);
+pc.fillStyle=night?'#1a222c':'#667a7f';pc.beginPath();pc.moveTo(W*.27,horizon);pc.lineTo(W*.73,horizon);pc.lineTo(W,H);pc.lineTo(0,H);pc.fill();
+// Continuous perspective stripes for a stable visual reference in simulation.
+pc.strokeStyle=night?'#b7b68c':'#e0e4d2';pc.lineWidth=Math.max(2,W*.006);
+for(let i=0;i<7;i++){let start=horizon+(H-horizon)*((i+(t*.50)%1)/7)**1.5;let end=horizon+(H-horizon)*Math.min(1,(i+.43+(t*.50)%1)/7)**1.5;pc.beginPath();pc.moveTo(W/2,start);pc.lineTo(W/2,end);pc.stroke()}
+let all=simCars(t);all.sort((a,b)=>b.d-a.d);
+for(let c of all){let x=c.cx-c.pw/2,y=c.cy-c.ph/2;pc.fillStyle=night?'#1e2c38':c.color;pc.strokeStyle=night?'#57626a':'#2d4958';pc.lineWidth=2;pc.fillRect(x,y,c.pw,c.ph);pc.strokeRect(x,y,c.pw,c.ph);
+pc.fillStyle=night?'#bd1624':'#c23532';let r=Math.max(2.5,c.pw*.055),gap=c.pw*.375;pc.beginPath();pc.ellipse(c.cx-gap,y+c.ph*.7,r,r*.75,0,0,Math.PI*2);pc.ellipse(c.cx+gap,y+c.ph*.7,r,r*.75,0,0,Math.PI*2);pc.fill();
+if(night){pc.fillStyle='#ff3851';pc.beginPath();pc.ellipse(c.cx-gap,y+c.ph*.7,r*.55,r*.55,0,0,Math.PI*2);pc.ellipse(c.cx+gap,y+c.ph*.7,r*.55,r*.55,0,0,Math.PI*2);pc.fill()}
+{let plateW=c.pw*.292;pc.fillStyle=night?'#e9e7cc':'#edf1ec';pc.fillRect(c.cx-plateW/2,y+c.ph*.77,plateW,Math.max(3,plateW/4.73));pc.fillStyle='#202020';pc.fillRect(c.cx-plateW*.28,y+c.ph*.8,Math.max(1,plateW*.42),Math.max(1,plateW*.04))}}
+}
+function simCars(t){let ds=[38-(78-62)/3.6*t,64+(88-78)/3.6*t,93+(75-78)/3.6*t],xs=[.48,.76,.24],colors=['#6d8a9a','#bbb9ae','#376f86'];
+return ds.map((d,i)=>{d=Math.max(9,d);let pw=Math.min(W*.46,focal()*cfg.carWidth/d);return{d,pw,ph:pw*.64,cx:W*xs[i],cy:H*(.51+Math.min(.24,8/d)),color:colors[i],id:i}})}
+function brightness(){let v=pc.getImageData(0,0,W,H).data,s=0,n=0;for(let y=38;y<H-28;y+=18)for(let x=8;x<W-8;x+=22){let i=(y*W+x)*4;s+=(v[i]+v[i+1]+v[i+2])/3;n++}return s/n}
+function chooseMode(){if(cfg.mode!=='auto')return cfg.mode;return brightness()<64?'night':'day'}
+function preddetToBox(p){const b=p.bbox;return{x:b[0],y:b[1],w:b[2],h:b[3],method:'car',confidence:p.score}}
+async function readDetections(mode){
+  if(state==='sim'){
+    return simCars((performance.now()-simT0)/1000).map(c=>({
+      x:c.cx-c.pw/2,y:c.cy-c.ph/2,w:c.pw,h:c.ph,method:'car',
+      lightsPx:c.pw*.75,lightsOuterPx:c.pw*.86,lightY:c.cy+c.ph*.2,
+      confidence:.98
+    }));
+  }
+  // AI rozpoznává auta celoročně, také v noci. Červené páry pomohou, když AI selže.
+  let cars=[];
+  if(aiModel){
+    const preds=await aiModel.detect(photo,20,.42);
+    cars=preds.filter(p=>['car','truck','bus'].includes(p.class)&&p.bbox[2]>18&&p.bbox[3]>13).map(preddetToBox);
+  }else if(!aiLoadPromise){ensureModel().catch(()=>{});}
+  const pairs=(mode==='night'||brightness()<98)?detectRedPairs():[];
+  const unmatched=[];
+  for(const light of pairs){
+    let match=null,best=1e9;
+    for(const car of cars){
+      let bx=light.x+light.w/2,by=light.lightY, cx=car.x+car.w/2;
+      const inside=bx>car.x-car.w*.16&&bx<car.x+car.w*1.16&&by>car.y+car.h*.27&&by<car.y+car.h*1.13;
+      if(!inside)continue;
+      const cost=Math.abs(bx-cx)/Math.max(1,car.w)+Math.abs(by-(car.y+car.h*.7))/Math.max(1,car.h);
+      if(cost<best){best=cost;match=car;}
+    }
+    if(match&&best<.85){
+      if(!match.lightsOuterPx||light.lightsOuterPx>match.lightsOuterPx){
+        match.lightsOuterPx=light.lightsOuterPx;
+        match.lightsPx=light.lightsPx;
+        match.lightY=light.lightY;
+      }
+    }else unmatched.push(light);
+  }
+  return cars.concat(unmatched).slice(0,24);
+}
+function detectRedPairs(){
+let im=pc.getImageData(0,0,W,H).data,fw=W,fh=H,mask=new Uint8Array(fw*fh);
+for(let y=40;y<fh-14;y++)for(let x=3;x<fw-3;x++){
+  let p=(y*W+x)*4,r=im[p],g=im[p+1],b=im[p+2];
+  if(r>95&&r>g*1.52&&r>b*1.32&&r-g>36)mask[y*fw+x]=1;
+}
+let components=[],stack=new Int32Array(fw*fh);
+for(let y=40;y<fh-14;y++)for(let x=3;x<fw-3;x++){
+  let ix=y*fw+x;if(mask[ix]!==1)continue;
+  let n=0,head=0,count=0,sx=0,sy=0,minx=fw,miny=fh,maxx=0,maxy=0;
+  mask[ix]=2;stack[n++]=ix;
+  while(head<n){
+    let k=stack[head++],xx=k%fw,yy=(k/fw)|0;
+    count++;sx+=xx;sy+=yy;minx=Math.min(minx,xx);miny=Math.min(miny,yy);maxx=Math.max(maxx,xx);maxy=Math.max(maxy,yy);
+    for(let zz of [k-1,k+1,k-fw,k+fw]){
+      if(zz<0||zz>=mask.length||mask[zz]!==1)continue;
+      let nx=zz%fw;if(Math.abs(nx-xx)>1)continue;mask[zz]=2;stack[n++]=zz;
+    }
+  }
+  if(count>=3&&count<4500&&(maxx-minx)<65&&(maxy-miny)<55)
+    components.push({x:sx/count,y:sy/count,area:count,w:maxx-minx+1,h:maxy-miny+1,minx,maxx,miny,maxy});
+}
+components.sort((a,b)=>b.area-a.area);components=components.slice(0,36);
+let cand=[];
+for(let i=0;i<components.length;i++)for(let j=i+1;j<components.length;j++){
+  let a=components[i],b=components[j],left=a.x<b.x?a:b,right=a.x<b.x?b:a;
+  let sep=right.x-left.x,dy=Math.abs(left.y-right.y),ar=Math.max(left.area,right.area)/Math.max(1,Math.min(left.area,right.area));
+  let lampSize=Math.max(2,(left.w+right.w)/2);
+  if(sep<7||sep>280||dy>Math.max(3,sep*.045)||ar>2.8||sep/lampSize>18||sep/lampSize<1.15)continue;
+  let score=dy/(sep+.01)+Math.abs(Math.log(ar))*.20+1/Math.sqrt(left.area+right.area)*.3;
+  cand.push({i,j,score,sep,left,right});
+}
+cand.sort((a,b)=>a.score-b.score);
+let used=new Set(),res=[];
+for(let c of cand){
+  if(used.has(c.i)||used.has(c.j))continue;used.add(c.i);used.add(c.j);
+  let mx=(c.left.x+c.right.x)/2,my=(c.left.y+c.right.y)/2,sep=c.sep,ww=Math.min(490,sep/.75);
+  const outerWidth=c.right.maxx-c.left.minx+1;
+  res.push({x:Math.max(0,mx-ww/2),y:Math.max(0,my-ww*.62),w:ww,h:ww*.9,lightY:my,
+    lightsPx:sep,lightsOuterPx:outerWidth,method:'lights',confidence:Math.max(.48,.93-c.score)});
+}
+return res.slice(0,12);
+}
+// Vlastní automatické hledání světlé obdélníkové SPZ. Nejde o specializovaný AI model:
+// vyhledává se jasná spojitá plocha s poměrem stran a kontrastním písmem.
+function plateCandidate(b){
+  if(b.w<40||b.h<24)return null;
+  let x0=Math.max(2,Math.floor(b.x+b.w*.22)),x1=Math.min(W-3,Math.ceil(b.x+b.w*.78));
+  let y0=Math.max(2,Math.floor(b.y+b.h*.52)),y1=Math.min(H-3,Math.ceil(b.y+b.h*.94));
+  let rw=x1-x0,rh=y1-y0;
+  if(rw<19||rh<6)return null;
+  // Omezení práce při velkém přiblížení.
+  if(rw*rh>125000)return null;
+  const pixels=pc.getImageData(x0,y0,rw,rh).data;
+  const light=new Uint8Array(rw*rh),visited=new Uint8Array(rw*rh);
+  let sum=0,nn=0;
+  for(let yy=0;yy<rh;yy+=3)for(let xx=0;xx<rw;xx+=3){let k=(yy*rw+xx)*4;sum+=.299*pixels[k]+.587*pixels[k+1]+.114*pixels[k+2];nn++}
+  const bright=Math.min(208,Math.max(119,sum/nn+26));
+  for(let yy=0;yy<rh;yy++)for(let xx=0;xx<rw;xx++){
+    const k=(yy*rw+xx)*4,r=pixels[k],g=pixels[k+1],b2=pixels[k+2];
+    const lumin=.299*r+.587*g+.114*b2;
+    if(lumin>=bright&&Math.max(r,g,b2)-Math.min(r,g,b2)<75)light[yy*rw+xx]=1;
+  }
+  const stack=new Int32Array(rw*rh);let best=null;
+  for(let yy=0;yy<rh;yy++)for(let xx=0;xx<rw;xx++){
+    let seed=yy*rw+xx;if(visited[seed]||!light[seed])continue;
+    let tail=0,head=0,minx=rw,maxx=0,miny=rh,maxy=0,count=0;
+    stack[tail++]=seed;visited[seed]=1;
+    while(head<tail){
+      let ix=stack[head++],x=ix%rw,y=(ix/rw)|0;
+      count++;minx=Math.min(x,minx);maxx=Math.max(x,maxx);miny=Math.min(y,miny);maxy=Math.max(y,maxy);
+      for(const j of [ix-1,ix+1,ix-rw,ix+rw]){
+        if(j<0||j>=light.length||visited[j]||!light[j])continue;
+        if(Math.abs(j%rw-x)>1)continue;
+        visited[j]=1;stack[tail++]=j;
+      }
+    }
+    const ww=maxx-minx+1,hh=maxy-miny+1,aspect=ww/Math.max(1,hh),fill=count/(ww*hh);
+    if(ww<Math.max(18,b.w*.13)||ww>b.w*.45||hh<4||aspect<3.45||aspect>6.3||fill<.45||fill>.99)continue;
+    const midX=x0+(maxx+minx)/2,centerErr=Math.abs(midX-(b.x+b.w/2))/b.w;
+    if(centerErr>.16)continue;
+    let dark=0,pcount=0,ref=0,refN=0,txt=0;
+    for(let py=miny+1;py<maxy;py++)for(let px=minx+1;px<maxx;px++){
+      const k=(py*rw+px)*4,l=.299*pixels[k]+.587*pixels[k+1]+.114*pixels[k+2];
+      pcount++;if(l<bright-33)dark++;txt+=l;
+    }
+    const textFraction=dark/Math.max(1,pcount);
+    if(textFraction<.014||textFraction>.49)continue;
+    for(let py=Math.max(0,miny-4);py<=Math.min(rh-1,maxy+4);py++)for(let px=Math.max(0,minx-4);px<=Math.min(rw-1,maxx+4);px++){
+      if(px>=minx&&px<=maxx&&py>=miny&&py<=maxy)continue;
+      const k=(py*rw+px)*4;ref+=.299*pixels[k]+.587*pixels[k+1]+.114*pixels[k+2];refN++;
+    }
+    const contrast=txt/Math.max(1,pcount)-ref/Math.max(1,refN);
+    if(contrast<12)continue;
+    const score=1.2-Math.abs(Math.log(aspect/4.73))-.9*centerErr+Math.min(.45,contrast/120)+Math.min(.1,ww/220);
+    if(!best||score>best.score)best={x:x0+minx,y:y0+miny,w:ww,h:hh,score,confidence:Math.min(.95,.58+contrast/220)};
+  }
+  return best;
+}
+function makeDistance(det,track){
+  let widthPx=det.w,realWidth=cfg.carWidth,method='šířka auta',quality=.35;
+  const plate=plateCandidate(det);
+  if(plate && plate.w>=20){
+    widthPx=plate.w;realWidth=.52;method='SPZ auto';quality=.72;
+    det.plate=plate;
+  }else if(det.lightsOuterPx>=9){
+    widthPx=det.lightsOuterPx;realWidth=cfg.carWidth;method='krajní světla';quality=.46;
+  }else if(det.method==='lights' && det.lightsPx>=7){
+    widthPx=det.lightsPx;realWidth=cfg.lightsWidth;method='středy světel';quality=.28;
+  }else if(det.method==='lights')return null;
+  const d=focal()*realWidth/Math.max(1,widthPx);
+  return {d,method,widthPx,realWidth,quality};
+}
+function matchAndUpdate(dets,now){
+  const old=tracks.filter(t=>now-t.lastSeen<2200),assigned=new Set(),next=[];
+  dets=dets.slice().sort((a,b)=>b.w-a.w);
+  for(const d of dets){
+    let best=null,bestCost=Infinity;
+    for(const t of old){
+      if(assigned.has(t.id))continue;
+      const dx=(d.x+d.w/2)-(t.box.x+t.box.w/2),dy=(d.y+d.h/2)-(t.box.y+t.box.h/2);
+      const norm=Math.max(35,t.box.w*.95);
+      const cost=Math.hypot(dx,dy)/norm+Math.abs(Math.log(Math.max(1,d.w)/Math.max(1,t.box.w)))*.65;
+      if(cost<bestCost){bestCost=cost;best=t;}
+    }
+    const t=(best&&bestCost<.95)?best:{id:nextId++,history:[],speed:null,method:'',seenCount:0};
+    assigned.add(t.id);
+    const m=makeDistance(d,t);
+    if(!m||m.d<3||m.d>220)continue;
+    // Při změně metody hrozí skok ve vzdálenosti. Z této změny se nesmí odvodit rychlost.
+    if(t.method&&t.method!==m.method){t.history=[];t.speed=null;}
+    const last=t.history.at(-1);
+    if(last&&Math.abs(m.d-last.d)>Math.max(14,last.d*.30)){
+      // Nesmyslný skok typicky znamená překrytí jiným vozidlem nebo chybnou SPZ.
+      t.history=[];t.speed=null;
+    }
+    t.history.push({time:now,d:m.d,ego:ownMs()});
+    t.history=t.history.filter(p=>now-p.time<=9000).slice(-12);
+    const ds=t.history.slice(-5).map(p=>p.d).sort((a,b)=>a-b);
+    t.distance=ds[Math.floor(ds.length/2)];
+    t.method=m.method;t.quality=m.quality;t.pixelWidth=m.widthPx;t.realWidth=m.realWidth;
+    t.speed=estimateSpeed(t,ownMs());
+    t.box={x:d.x,y:d.y,w:d.w,h:d.h,lightsPx:d.lightsPx||0,lightsOuterPx:d.lightsOuterPx||0,lightY:d.lightY,plate:d.plate||null};
+    t.lastSeen=now;t.seenCount++;next.push(t);
+  }
+  tracks=next.concat(old.filter(t=>!assigned.has(t.id)&&now-t.lastSeen<1150)).slice(0,24);
+  // Výběr auta pro hlídání odstupu je vždy automatický. Preferuje se střední pruh obrazu.
+  const candidates=tracks.filter(t=>now-t.lastSeen<1250&&t.box.x<W*.53&&t.box.x+t.box.w>W*.47&&t.box.y+t.box.h>H*.32);
+  candidates.sort((a,b)=>a.distance-b.distance);
+  selectedId=candidates[0]?.id??null;
+  seq++;
+}
+function estimateSpeed(t,ego){let h=t.history.filter(x=>t.history.at(-1).time-x.time<=6500);if(state!=='sim'&&(t.pixelWidth<14||t.quality<.33))return null;if(h.length<4||h.at(-1).time-h[0].time<1800||ego===null)return null;let t0=h[0].time/1000,ts=0,ds=0,n=h.length;for(let p of h){ts+=p.time/1000-t0;ds+=p.d}let mt=ts/n,md=ds/n,cov=0,vt=0;for(let p of h){let z=p.time/1000-t0-mt;cov+=z*(p.d-md);vt+=z*z}if(vt<.1)return null;let slope=cov/vt,egos=h.map(x=>x.ego).filter(x=>x!==null),meanEgo=egos.length?egos.reduce((a,b)=>a+b,0)/egos.length:ego,speed=(meanEgo+slope)*3.6;if(speed<0||speed>210||Math.abs(slope)>40)return null;return speed}
+function label(s){return s===null||!Number.isFinite(s)?'—':Math.round(s).toString()}
+function updateHUD(){const ego=ownMs();E.own.innerHTML=label(ego===null?null:ego*3.6)+'<span class="unit">km/h</span>';if(state==='idle')E.gps.textContent='GPS: —';else if(state==='sim')E.gps.textContent='GPS: SIMULACE';else E.gps.textContent=gpsValid()?'GPS: ±'+Math.round(gps.accuracy)+' m':'GPS: ČEKÁM / NEPŘESNÁ';let lead=tracks.find(t=>t.id===selectedId);let d=lead?.distance??null;headwaySeconds=ego!==null&&ego>2.8&&d!==null?d/ego:null;E.dist.innerHTML=label(d)+'<span class="unit">m</span>';E.gap.innerHTML=(headwaySeconds===null?'—':headwaySeconds.toFixed(1))+'<span class="unit">s</span>';let inLane=lead&&Math.abs(lead.box.x+lead.box.w/2-W/2)<W*.19;let alert=headwaySeconds!==null&&headwaySeconds<cfg.gap&&lead&&inLane&&lead.seenCount>=4&&lead.quality>=.35&&performance.now()-lead.lastSeen<1300&&state!=='idle';E.gap.classList.toggle('danger',!!alert);E.alert.classList.toggle('on',!!alert);if(alert&&performance.now()-lastAlarm>3800){lastAlarm=performance.now();if(cfg.sound)beep()}
+E.count.textContent=tracks.length;let visible=tracks.filter(t=>performance.now()-t.lastSeen<1200).sort((a,b)=>a.distance-b.distance);E.obj.replaceChildren();if(!visible.length){let p=document.createElement('p');p.className='help';p.textContent=state==='idle'?'Nejsou žádná měření.':'Čekám na automatické rozpoznání SPZ, aut nebo světel…';E.obj.append(p)}for(let t of visible){let r=document.createElement('div');r.className='object';let n=document.createElement('div');n.className='num';n.textContent=t.id;let inf=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');title.className='objtitle';title.textContent=(selectedId===t.id?'◉ Automaticky před námi':'Auto '+t.id);meta.className='objmeta';meta.textContent=label(t.distance)+' m • '+t.method;inf.append(title,meta);let val=document.createElement('div');val.className='objval';val.append(document.createTextNode(label(t.speed)),document.createElement('br'));let small=document.createElement('small');small.textContent='km/h';val.append(small);r.append(n,inf,val);r.style.cursor='default';E.obj.append(r)}}
+function beep(){try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=690;g.gain.setValueAtTime(.0001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.13,audio.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.24);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.25);if(navigator.vibrate)navigator.vibrate([130,80,130])}catch(e){}}
+function drawOverlay(){
+  oc.clearRect(0,0,W,H);oc.save();oc.lineWidth=2;oc.font='bold 15px system-ui, sans-serif';
+  for(const t of tracks){
+    if(performance.now()-t.lastSeen>1300)continue;
+    const b=t.box,lead=t.id===selectedId,gap=lead?headwaySeconds:null;
+    const bad=lead&&gap!==null&&gap<cfg.gap;
+    const color=bad?'#ff655d':lead?'#6df0e9':'#a3ea9a';
+    oc.strokeStyle=color;oc.lineWidth=lead?3:2;oc.strokeRect(b.x,b.y,b.w,b.h);
+    const line='AUTO '+t.id+'  '+label(t.speed)+' km/h  ·  '+label(t.distance)+' m',tw=oc.measureText(line).width;
+    const lx=Math.max(0,Math.min(W-tw-14,b.x)),ly=Math.max(24,b.y-10);
+    oc.fillStyle='#05131ce8';oc.fillRect(lx,ly-24,tw+14,25);oc.fillStyle=color;oc.fillText(line,lx+7,ly-7);
+    oc.font='11px system-ui';oc.fillStyle='#e5f5f9';oc.fillText(t.method,lx+7,Math.min(H-5,ly+12));oc.font='bold 15px system-ui';
+    if(b.plate){oc.strokeStyle='#ffdb86';oc.lineWidth=2;oc.strokeRect(b.plate.x,b.plate.y,b.plate.w,b.plate.h);}
+    else if(b.lightsOuterPx>0){
+      const cx=b.x+b.w/2,y=b.lightY??(b.y+b.h*.68);
+      oc.strokeStyle='#ffb870';oc.setLineDash([4,3]);oc.beginPath();oc.moveTo(cx-b.lightsOuterPx/2,y);oc.lineTo(cx+b.lightsOuterPx/2,y);oc.stroke();oc.setLineDash([]);
+    }
+  }
+  oc.restore();
+}
+let lastHUD=0;
+function loop(now){if(state==='idle')return;if(drawSource()){if(now-lastProcess>720&&!processBusy){lastProcess=now;processBusy=true;let newMode=chooseMode();if(newMode!==activeMode){activeMode=newMode;}E.mode.textContent='REŽIM: '+(activeMode==='night'?'NOC · AUTOMAT':'DEN · AUTOMAT');const runState=state,runMode=activeMode;readDetections(runMode).then(dets=>{if(state===runState&&activeMode===runMode)matchAndUpdate(dets,performance.now())}).catch(e=>{E.detail.textContent='Detekce: '+e.message}).finally(()=>{processBusy=false})}drawOverlay()}if(now-lastHUD>350){updateHUD();lastHUD=now}frameReq=requestAnimationFrame(loop)}
+$('cameraStart').addEventListener('click',()=>startCamera());$('simStart').addEventListener('click',()=>startSim());$('stop').addEventListener('click',stop);
+$('mute').addEventListener('click',()=>{$('sound').checked=!$('sound').checked;refreshCfg();updateMute()});function updateMute(){$('mute').textContent=$('sound').checked?'♪ Zvuk zapnut':'♪ Zvuk vypnut';$('mute').classList.toggle('active',$('sound').checked)}
+for(let id of ['mode','gap','carWidth','lightsWidth','fov','sound'])$(id).addEventListener('change',()=>{refreshCfg();updateMute();if(id==='mode'&&state==='camera')ensureModel().catch(()=>{})});
+$('calibrate').addEventListener('click',()=>{
+  if(state==='camera'&&ownMs()!==null&&ownMs()>1.4){msg('Kalibraci prováděj pouze při stání.');return;}
+  const t=tracks.find(t=>t.id===selectedId);
+  if(!t){msg('Není automaticky nalezené vozidlo přímo před kamerou.');return;}
+  const realD=num('knownDistance',NaN,2,200);
+  if(!Number.isFinite(realD)||!t.pixelWidth||!t.realWidth){msg('Zadej známou vzdálenost a vyčkej na rozpoznání vozidla.');return;}
+  const f=realD*t.pixelWidth/t.realWidth;
+  if(f<80||f>W*15){msg('Kalibrace nevychází; ověř vzdálenost a směr kamery.');return;}
+  calibFocal=f;tracks.forEach(x=>{x.history=[];x.speed=null;});
+  refreshCfg();msg('Optika automaticky kalibrována podle '+t.method+'. Hotovo.');
+});
+window.addEventListener('resize',()=>{const {w,h}=stageSize(),newAspect=w/h;if(Math.abs(Math.log(newAspect/stageAspect))<.20)return;const ratio=w/W;W=w;H=h;stageAspect=newAspect;photo.width=overlay.width=W;photo.height=overlay.height=H;if(calibFocal){calibFocal=null;persist();msg('Po otočení telefonu je nutné novou kalibraci optiky provést při stání.');}tracks=[];selectedId=null;processBusy=false;updateFocal();updateHUD()});
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(x=>x.stop())});
+loadCfg();updateMute();updateFocal();updateHUD();
+
+// Full-screen interface: one collapsible sheet at a time. All elements remain in the document for the measurement engine.
+const drawerKeys={settings:$('settingsPanel'),calibration:$('calibrationPanel'),vehicles:$('vehiclesPanel')};
+const drawerTriggers={settings:$('settingsToggle'),calibration:$('calibrationToggle'),vehicles:$('vehiclesToggle')};
+let currentDrawer=null;
+function showDrawer(name){const next=currentDrawer===name?null:name;currentDrawer=next;const open=!!next;
+  $('drawerBackdrop').classList.toggle('open',open);$('drawerBackdrop').setAttribute('aria-hidden',String(!open));
+  for(const [key,element] of Object.entries(drawerKeys)){const active=key===next;element.classList.toggle('open',active);element.setAttribute('aria-hidden',String(!active));element.inert=!active;drawerTriggers[key].setAttribute('aria-expanded',String(active));drawerTriggers[key].classList.toggle('active',active)}
+  if(open)drawerKeys[next].querySelector('.close-drawer').focus({preventScroll:true});
+}
+for(const [key,trigger] of Object.entries(drawerTriggers))trigger.addEventListener('click',()=>showDrawer(key));
+$('drawerBackdrop').addEventListener('click',()=>showDrawer(null));
+for(const btn of document.querySelectorAll('.close-drawer'))btn.addEventListener('click',()=>showDrawer(null));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&currentDrawer)showDrawer(null)});
+for(const name of ['settings','calibration','vehicles'])drawerKeys[name].inert=true;
+function syncGapButton(){let gap=$('gap').value; $('gapToggleValue').textContent=gap+' s';$('gapToggle').setAttribute('aria-label','Nastavený odstup '+gap+' sekundy. Klepnutím přepnout na '+(gap==='2'?'3':'2')+' sekundy.')}
+$('gapToggle').addEventListener('click',()=>{$('gap').value=$('gap').value==='2'?'3':'2';$('gap').dispatchEvent(new Event('change',{bubbles:true}));syncGapButton()});
+$('gap').addEventListener('change',syncGapButton);syncGapButton();
+for(const id of ['cameraStart','simStart'])$(id).addEventListener('click',()=>showDrawer(null));
+
+
+})();
+</script>
+</body></html>
