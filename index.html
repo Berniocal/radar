@@ -118,6 +118,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <select id="gap" hidden aria-label="Požadovaný časový odstup"><option value="2">2</option><option value="3" selected>3</option></select>
       <div class="field"><label for="carWidth">Průměrná šířka vozidla (m)</label><input id="carWidth" type="number" min="1.3" max="2.5" step="0.05" value="1.80"></div>
       <div class="field"><label for="lightsWidth">Rozteč středů světel (m) – záloha</label><input id="lightsWidth" type="number" min="0.75" max="2.2" step="0.05" value="1.35"></div>
+      <div class="field wide"><label for="lightsSensitivity">Citlivost nočního rozpoznávání světel</label><select id="lightsSensitivity"><option value="strict" selected>Přísná – méně falešných aut (doporučeno)</option><option value="balanced">Vyvážená</option><option value="sensitive">Citlivá – zachytí i slabší světla</option></select><p class="help">Samostatná dvojice světel musí být opakovaně potvrzená. Rozpoznávání SPZ ani aut pomocí AI toto nastavení neomezuje.</p></div>
       <div class="field"><label for="fov">Vodorovný úhel kamery (°)</label><input id="fov" type="number" min="35" max="100" step="1" value="65"></div>
       <div class="field"><label for="sound">Výstražný zvuk</label><label class="switch"><input id="sound" type="checkbox" checked> Zvuk a vibrace</label></div>
     </div>
@@ -171,11 +172,11 @@ let {w:W,h:H}=stageSize();photo.width=overlay.width=W;photo.height=overlay.heigh
 const E={own:$('ownSpeed'),dist:$('leadDistance'),gap:$('headway'),obj:$('objects'),count:$('count'),alert:$('alert'),mode:$('modeBadge'),gps:$('gpsBadge'),model:$('modelBadge'),detail:$('statusDetail'),badge:$('runBadge'),empty:$('empty'),toast:$('toast')};
 const PKEY='roadlab-cz-v01'; let plateSession=null,plateLoading=null,plateLoadFailed=false,plateBoxes=[],plateBoxesAt=0,plateBusy=false,plateWarmupAt=0; let cfg={},state='idle',stream=null,watchId=null,frameReq=0,processBusy=false,lastProcess=0,aiModel=null,aiLoadPromise=null,tracks=[],nextId=1,selectedId=null,toastTimer=null,audio=null,lastAlarm=0,headwaySeconds=null,simT0=0,activeMode='day',gps={speed:null,accuracy:null,time:0,lastPos:null},simSpeed=78,calibFocal=null,calibrations={portrait:null,landscape:null},stageOrientation=window.innerWidth>=window.innerHeight?'landscape':'portrait',seq=0;
 function num(id,def,min,max){let v=Number($(id).value);return Number.isFinite(v)&&v>=min&&v<=max?v:def}
-function refreshCfg(){cfg={mode:$('mode').value,plateMode:$('plateMode').value,gap:num('gap',3,2,3),carWidth:num('carWidth',1.8,1.3,2.5),lightsWidth:num('lightsWidth',1.35,.75,2.2),fov:num('fov',65,35,100),sound:$('sound').checked};persist();updateFocal()}
-function persist(){try{localStorage.setItem(PKEY,JSON.stringify({mode:cfg.mode,plateMode:cfg.plateMode,gap:cfg.gap,carWidth:cfg.carWidth,lightsWidth:cfg.lightsWidth,fov:cfg.fov,sound:cfg.sound,calibrations}))}catch(e){}}
+function refreshCfg(){cfg={mode:$('mode').value,plateMode:$('plateMode').value,gap:num('gap',3,2,3),carWidth:num('carWidth',1.8,1.3,2.5),lightsWidth:num('lightsWidth',1.35,.75,2.2),lightsSensitivity:$('lightsSensitivity').value,fov:num('fov',65,35,100),sound:$('sound').checked};persist();updateFocal()}
+function persist(){try{localStorage.setItem(PKEY,JSON.stringify({mode:cfg.mode,plateMode:cfg.plateMode,gap:cfg.gap,carWidth:cfg.carWidth,lightsWidth:cfg.lightsWidth,lightsSensitivity:cfg.lightsSensitivity,fov:cfg.fov,sound:cfg.sound,calibrations}))}catch(e){}}
 function loadCfg(){try{
   let p=JSON.parse(localStorage.getItem(PKEY)||'{}');
-  for(let k of ['mode','plateMode','gap','carWidth','lightsWidth','fov'])if(p[k]!=null)$(k).value=p[k];
+  for(let k of ['mode','plateMode','gap','carWidth','lightsWidth','lightsSensitivity','fov'])if(p[k]!=null)$(k).value=p[k];
   if(typeof p.sound==='boolean')$('sound').checked=p.sound;
   if(p.calibrations&&typeof p.calibrations==='object'){
     for(const k of ['portrait','landscape']){const v=p.calibrations[k];calibrations[k]=Number.isFinite(v)&&v>0&&v<15?v:null;}
@@ -338,69 +339,100 @@ async function readDetections(mode){
   }else if(!aiLoadPromise){ensureModel().catch(()=>{});}
   // AI SPZ běží odděleně od COCO-SSD, při selhání použijeme původní algoritmus.
   if(cfg.plateMode!=='classic'){const plates=await getPlatesAI();if(cfg.plateMode!=='classic')attachAIPlates(cars,plates)}
-  const pairs=(mode==='night'||cfg.plateMode==='classic'||brightness()<98)?detectRedPairs():[];
+  const pairs=mode==='night'?detectRedPairs():[];
   const unmatched=[];
   for(const light of pairs){
-    let match=null,best=1e9;
+    let match=null,best=1e9,nearKnownCar=false;
     for(const car of cars){
-      let bx=light.x+light.w/2,by=light.lightY, cx=car.x+car.w/2;
-      const inside=bx>car.x-car.w*.16&&bx<car.x+car.w*1.16&&by>car.y+car.h*.27&&by<car.y+car.h*1.13;
-      if(!inside)continue;
-      const cost=Math.abs(bx-cx)/Math.max(1,car.w)+Math.abs(by-(car.y+car.h*.7))/Math.max(1,car.h);
+      const bx=light.x+light.w/2,by=light.lightY,cx=car.x+car.w/2;
+      const near=bx>car.x-car.w*.12&&bx<car.x+car.w*1.12&&by>car.y+car.h*.20&&by<car.y+car.h*1.12;
+      if(!near)continue;
+      nearKnownCar=true;
+      // Světla musejí patřit STEJNÉMU vozidlu: zhruba uprostřed a na úrovni jeho zadní části.
+      const widthRatio=light.lightsOuterPx/Math.max(1,car.w);
+      const valid=widthRatio>.40&&widthRatio<1.08&&Math.abs(bx-cx)<car.w*.20&&by>car.y+car.h*.40&&by<car.y+car.h*.96;
+      if(!valid)continue;
+      const cost=Math.abs(bx-cx)/Math.max(1,car.w)+Math.abs(by-(car.y+car.h*.70))/Math.max(1,car.h);
       if(cost<best){best=cost;match=car;}
     }
-    if(match&&best<.85){
-      if(!match.lightsOuterPx||light.lightsOuterPx>match.lightsOuterPx){
+    if(match&&best<.55){
+      if(!match.lightsOuterPx||light.confidence>=(match.lightConfidence||0)){
         match.lightsOuterPx=light.lightsOuterPx;
         match.lightsPx=light.lightsPx;
         match.lightY=light.lightY;
+        match.lightConfidence=light.confidence;
       }
-    }else unmatched.push(light);
+    }else if(!nearKnownCar)unmatched.push(light);
+    // Nekompatibilní dvojice poblíž auta není nové auto ani důvod přepsat přesnější detekci AI.
   }
   return cars.concat(unmatched).slice(0,24);
 }
+function lightConfirmFrames(){return cfg.lightsSensitivity==='strict'?4:cfg.lightsSensitivity==='sensitive'?2:3}
+function isConfirmedTrack(t){return !t.lightOnly || (t.lightStreak||0)>=lightConfirmFrames()}
 function detectRedPairs(){
-let im=pc.getImageData(0,0,W,H).data,fw=W,fh=H,mask=new Uint8Array(fw*fh);
-for(let y=40;y<fh-14;y++)for(let x=3;x<fw-3;x++){
-  let p=(y*W+x)*4,r=im[p],g=im[p+1],b=im[p+2];
-  if(r>95&&r>g*1.52&&r>b*1.32&&r-g>36)mask[y*fw+x]=1;
-}
-let components=[],stack=new Int32Array(fw*fh);
-for(let y=40;y<fh-14;y++)for(let x=3;x<fw-3;x++){
-  let ix=y*fw+x;if(mask[ix]!==1)continue;
-  let n=0,head=0,count=0,sx=0,sy=0,minx=fw,miny=fh,maxx=0,maxy=0;
-  mask[ix]=2;stack[n++]=ix;
-  while(head<n){
-    let k=stack[head++],xx=k%fw,yy=(k/fw)|0;
-    count++;sx+=xx;sy+=yy;minx=Math.min(minx,xx);miny=Math.min(miny,yy);maxx=Math.max(maxx,xx);maxy=Math.max(maxy,yy);
-    for(let zz of [k-1,k+1,k-fw,k+fw]){
-      if(zz<0||zz>=mask.length||mask[zz]!==1)continue;
-      let nx=zz%fw;if(Math.abs(nx-xx)>1)continue;mask[zz]=2;stack[n++]=zz;
+  const im=pc.getImageData(0,0,W,H).data,fw=W,fh=H;
+  const strict=cfg.lightsSensitivity==='strict',sensitive=cfg.lightsSensitivity==='sensitive';
+  const top=Math.max(4,Math.round(fh*.29)),bottom=Math.min(fh-3,Math.round(fh*.91));
+  const mask=new Uint8Array(fw*fh),minR=sensitive?94:strict?133:113;
+  // Prostor vozovky se směrem k dolnímu okraji rozšiřuje. Zamezí falešným párům na obloze a chodnících.
+  function roadHalfWidth(y){const depth=Math.max(0,Math.min(1,(y/fh-.29)/.55));return fw*(.24+.34*depth)}
+  for(let y=top;y<bottom;y++){
+    const half=roadHalfWidth(y),x0=Math.max(3,Math.floor(fw/2-half)),x1=Math.min(fw-3,Math.ceil(fw/2+half));
+    for(let x=x0;x<x1;x++){
+      const p=(y*fw+x)*4,r=im[p],g=im[p+1],b=im[p+2];
+      if(r>minR&&r>g*(strict?1.7:1.5)&&r>b*(strict?1.45:1.32)&&r-g>(strict?52:38))mask[y*fw+x]=1;
     }
   }
-  if(count>=3&&count<4500&&(maxx-minx)<65&&(maxy-miny)<55)
-    components.push({x:sx/count,y:sy/count,area:count,w:maxx-minx+1,h:maxy-miny+1,minx,maxx,miny,maxy});
-}
-components.sort((a,b)=>b.area-a.area);components=components.slice(0,36);
-let cand=[];
-for(let i=0;i<components.length;i++)for(let j=i+1;j<components.length;j++){
-  let a=components[i],b=components[j],left=a.x<b.x?a:b,right=a.x<b.x?b:a;
-  let sep=right.x-left.x,dy=Math.abs(left.y-right.y),ar=Math.max(left.area,right.area)/Math.max(1,Math.min(left.area,right.area));
-  let lampSize=Math.max(2,(left.w+right.w)/2);
-  if(sep<7||sep>280||dy>Math.max(3,sep*.045)||ar>2.8||sep/lampSize>18||sep/lampSize<1.15)continue;
-  let score=dy/(sep+.01)+Math.abs(Math.log(ar))*.20+1/Math.sqrt(left.area+right.area)*.3;
-  cand.push({i,j,score,sep,left,right});
-}
-cand.sort((a,b)=>a.score-b.score);
-let used=new Set(),res=[];
-for(let c of cand){
-  if(used.has(c.i)||used.has(c.j))continue;used.add(c.i);used.add(c.j);
-  let mx=(c.left.x+c.right.x)/2,my=(c.left.y+c.right.y)/2,sep=c.sep,ww=Math.min(490,sep/.75);
-  const outerWidth=c.right.maxx-c.left.minx+1;
-  res.push({x:Math.max(0,mx-ww/2),y:Math.max(0,my-ww*.62),w:ww,h:ww*.9,lightY:my,
-    lightsPx:sep,lightsOuterPx:outerWidth,method:'lights',confidence:Math.max(.48,.93-c.score)});
-}
-return res.slice(0,12);
+  const components=[],stack=new Int32Array(fw*fh),minArea=sensitive?3:strict?5:4;
+  for(let y=top;y<bottom;y++)for(let x=3;x<fw-3;x++){
+    const ix=y*fw+x;if(mask[ix]!==1)continue;
+    let n=0,head=0,count=0,sx=0,sy=0,minx=fw,miny=fh,maxx=0,maxy=0;
+    mask[ix]=2;stack[n++]=ix;
+    while(head<n){
+      const k=stack[head++],xx=k%fw,yy=(k/fw)|0;
+      count++;sx+=xx;sy+=yy;minx=Math.min(minx,xx);miny=Math.min(miny,yy);maxx=Math.max(maxx,xx);maxy=Math.max(maxy,yy);
+      for(const zz of [k-1,k+1,k-fw,k+fw]){
+        if(zz<0||zz>=mask.length||mask[zz]!==1)continue;
+        const nx=zz%fw;if(Math.abs(nx-xx)>1)continue;mask[zz]=2;stack[n++]=zz;
+      }
+    }
+    const bw=maxx-minx+1,bh=maxy-miny+1;
+    if(count>=minArea&&count<1900&&bw<=Math.min(72,fw*.17)&&bh<=Math.min(45,fh*.065)){
+      components.push({x:sx/count,y:sy/count,area:count,w:bw,h:bh,minx,maxx,miny,maxy});
+    }
+  }
+  // Omezit kandidáty, jinak se z husté červené scény sestavují náhodné dvojice.
+  components.sort((a,b)=>b.area-a.area);components.length=Math.min(components.length,28);
+  const cand=[];
+  for(let i=0;i<components.length;i++)for(let j=i+1;j<components.length;j++){
+    const a=components[i],b=components[j],left=a.x<b.x?a:b,right=a.x<b.x?b:a;
+    const sep=right.x-left.x,dy=Math.abs(left.y-right.y),ar=Math.max(left.area,right.area)/Math.max(1,Math.min(left.area,right.area));
+    const wr=Math.max(left.w,right.w)/Math.max(1,Math.min(left.w,right.w));
+    const hr=Math.max(left.h,right.h)/Math.max(1,Math.min(left.h,right.h));
+    const lampSize=Math.max(2,(left.w+right.w)/2),relative=sep/lampSize,my=(left.y+right.y)/2,mx=(left.x+right.x)/2;
+    if(sep<Math.max(9,fw*.014)||sep>fw*.57||dy>Math.max(2.5,sep*(sensitive?.05:strict?.027:.035)))continue;
+    if(ar>(sensitive?2.7:strict?1.9:2.3)||wr>(sensitive?2.6:2.0)||hr>(sensitive?2.8:2.2))continue;
+    if(relative<(sensitive?1.7:2.2)||relative>(sensitive?19:strict?15:17))continue;
+    if(Math.abs(mx-fw/2)>roadHalfWidth(my)-Math.max(2,sep*.07))continue;
+    // Rovnost výšky, podobná plocha a velikost + přiměřená rozteč.
+    const score=dy/Math.max(1,sep)*2.6+Math.abs(Math.log(ar))*.32+Math.abs(Math.log(wr))*.24+
+      Math.abs(Math.log(hr))*.13+Math.abs(Math.log(relative/8))*.16;
+    if(score>(sensitive?.80:strict?.46:.62))continue;
+    cand.push({i,j,score,sep,left,right});
+  }
+  cand.sort((a,b)=>a.score-b.score);
+  const used=new Set(),res=[];
+  for(const c of cand){
+    if(used.has(c.i)||used.has(c.j))continue;
+    const mx=(c.left.x+c.right.x)/2,my=(c.left.y+c.right.y)/2,sep=c.sep;
+    const ww=Math.min(fw*.93,sep/.75),outerWidth=c.right.maxx-c.left.minx+1;
+    if(outerWidth>fw*.85)continue;
+    used.add(c.i);used.add(c.j);
+    res.push({x:Math.max(0,mx-ww/2),y:Math.max(0,my-ww*.62),w:ww,h:ww*.9,lightY:my,
+      lightsPx:sep,lightsOuterPx:outerWidth,method:'lights',confidence:Math.min(.90,Math.max(.46,.9-c.score*.42))});
+    if(res.length>=8)break;
+  }
+  return res;
 }
 // Vlastní automatické hledání světlé obdélníkové SPZ. Nejde o specializovaný AI model:
 // vyhledává se jasná spojitá plocha s poměrem stran a kontrastním písmem.
@@ -485,7 +517,7 @@ function matchAndUpdate(dets,now){
       const cost=Math.hypot(dx,dy)/norm+Math.abs(Math.log(Math.max(1,d.w)/Math.max(1,t.box.w)))*.65;
       if(cost<bestCost){bestCost=cost;best=t;}
     }
-    const t=(best&&bestCost<.95)?best:{id:nextId++,history:[],speed:null,method:'',seenCount:0};
+    const t=(best&&bestCost<(d.method==='lights'?.72:.95))?best:{id:nextId++,history:[],speed:null,method:'',seenCount:0};
     assigned.add(t.id);
     const m=makeDistance(d,t);
     if(!m||m.d<3||m.d>220)continue;
@@ -503,24 +535,26 @@ function matchAndUpdate(dets,now){
     t.method=m.method;t.quality=m.quality;t.pixelWidth=m.widthPx;t.realWidth=m.realWidth;
     t.speed=estimateSpeed(t,ownMs());
     t.box={x:d.x,y:d.y,w:d.w,h:d.h,lightsPx:d.lightsPx||0,lightsOuterPx:d.lightsOuterPx||0,lightY:d.lightY,plate:d.plate||null};
+    const wasLights=t.lightOnly&&now-t.lastSeen<1700;
+    t.lightOnly=d.method==='lights';t.lightStreak=t.lightOnly?(wasLights?(t.lightStreak||0)+1:1):0;
     t.lastSeen=now;t.seenCount++;next.push(t);
   }
   tracks=next.concat(old.filter(t=>!assigned.has(t.id)&&now-t.lastSeen<1150)).slice(0,24);
   // Výběr auta pro hlídání odstupu je vždy automatický. Preferuje se střední pruh obrazu.
-  const candidates=tracks.filter(t=>now-t.lastSeen<1250&&t.box.x<W*.53&&t.box.x+t.box.w>W*.47&&t.box.y+t.box.h>H*.32);
+  const candidates=tracks.filter(t=>isConfirmedTrack(t)&&now-t.lastSeen<1250&&t.box.x<W*.53&&t.box.x+t.box.w>W*.47&&t.box.y+t.box.h>H*.32);
   candidates.sort((a,b)=>a.distance-b.distance);
   selectedId=candidates[0]?.id??null;
   seq++;
 }
 function estimateSpeed(t,ego){let h=t.history.filter(x=>t.history.at(-1).time-x.time<=6500);if(state!=='sim'&&(t.pixelWidth<14||t.quality<.33))return null;if(h.length<4||h.at(-1).time-h[0].time<1800||ego===null)return null;let t0=h[0].time/1000,ts=0,ds=0,n=h.length;for(let p of h){ts+=p.time/1000-t0;ds+=p.d}let mt=ts/n,md=ds/n,cov=0,vt=0;for(let p of h){let z=p.time/1000-t0-mt;cov+=z*(p.d-md);vt+=z*z}if(vt<.1)return null;let slope=cov/vt,egos=h.map(x=>x.ego).filter(x=>x!==null),meanEgo=egos.length?egos.reduce((a,b)=>a+b,0)/egos.length:ego,speed=(meanEgo+slope)*3.6;if(speed<0||speed>210||Math.abs(slope)>40)return null;return speed}
 function label(s){return s===null||!Number.isFinite(s)?'—':Math.round(s).toString()}
-function updateHUD(){const ego=ownMs();E.own.innerHTML=label(ego===null?null:ego*3.6)+'<span class="unit">km/h</span>';if(state==='idle')E.gps.textContent='GPS: —';else if(state==='sim')E.gps.textContent='GPS: SIMULACE';else E.gps.textContent=gpsValid()?'GPS: ±'+Math.round(gps.accuracy)+' m':'GPS: ČEKÁM / NEPŘESNÁ';let lead=tracks.find(t=>t.id===selectedId);let d=lead?.distance??null;headwaySeconds=ego!==null&&ego>2.8&&d!==null?d/ego:null;E.dist.innerHTML=label(d)+'<span class="unit">m</span>';E.gap.innerHTML=(headwaySeconds===null?'—':headwaySeconds.toFixed(1))+'<span class="unit">s</span>';let inLane=lead&&Math.abs(lead.box.x+lead.box.w/2-W/2)<W*.19;let alert=headwaySeconds!==null&&headwaySeconds<cfg.gap&&lead&&inLane&&lead.seenCount>=4&&lead.quality>=.35&&performance.now()-lead.lastSeen<1300&&state!=='idle';E.gap.classList.toggle('danger',!!alert);E.alert.classList.toggle('on',!!alert);if(alert&&performance.now()-lastAlarm>3800){lastAlarm=performance.now();if(cfg.sound)beep()}
-E.count.textContent=tracks.length;let visible=tracks.filter(t=>performance.now()-t.lastSeen<1200).sort((a,b)=>a.distance-b.distance);E.obj.replaceChildren();if(!visible.length){let p=document.createElement('p');p.className='help';p.textContent=state==='idle'?'Nejsou žádná měření.':'Čekám na automatické rozpoznání SPZ, aut nebo světel…';E.obj.append(p)}for(let t of visible){let r=document.createElement('div');r.className='object';let inf=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');title.className='objtitle';title.textContent=(selectedId===t.id?'◉ Auto před námi':'Rozpoznané vozidlo');meta.className='objmeta';meta.textContent=label(t.distance)+' m • '+t.method;inf.append(title,meta);let val=document.createElement('div');val.className='objval';val.append(document.createTextNode(label(t.speed)),document.createElement('br'));let small=document.createElement('small');small.textContent='km/h';val.append(small);r.append(inf,val);r.style.cursor='default';E.obj.append(r)}}
+function updateHUD(){const ego=ownMs();E.own.innerHTML=label(ego===null?null:ego*3.6)+'<span class="unit">km/h</span>';if(state==='idle')E.gps.textContent='GPS: —';else if(state==='sim')E.gps.textContent='GPS: SIMULACE';else E.gps.textContent=gpsValid()?'GPS: ±'+Math.round(gps.accuracy)+' m':'GPS: ČEKÁM / NEPŘESNÁ';let lead=tracks.find(t=>t.id===selectedId);let d=lead?.distance??null;headwaySeconds=ego!==null&&ego>2.8&&d!==null?d/ego:null;E.dist.innerHTML=label(d)+'<span class="unit">m</span>';E.gap.innerHTML=(headwaySeconds===null?'—':headwaySeconds.toFixed(1))+'<span class="unit">s</span>';let inLane=lead&&Math.abs(lead.box.x+lead.box.w/2-W/2)<W*.19;let alert=headwaySeconds!==null&&headwaySeconds<cfg.gap&&lead&&isConfirmedTrack(lead)&&inLane&&lead.seenCount>=4&&lead.quality>=.35&&performance.now()-lead.lastSeen<1300&&state!=='idle';E.gap.classList.toggle('danger',!!alert);E.alert.classList.toggle('on',!!alert);if(alert&&performance.now()-lastAlarm>3800){lastAlarm=performance.now();if(cfg.sound)beep()}
+E.count.textContent=tracks.filter(t=>isConfirmedTrack(t)&&performance.now()-t.lastSeen<1200).length;let visible=tracks.filter(t=>isConfirmedTrack(t)&&performance.now()-t.lastSeen<1200).sort((a,b)=>a.distance-b.distance);E.obj.replaceChildren();if(!visible.length){let p=document.createElement('p');p.className='help';p.textContent=state==='idle'?'Nejsou žádná měření.':'Čekám na automatické rozpoznání SPZ, aut nebo světel…';E.obj.append(p)}for(let t of visible){let r=document.createElement('div');r.className='object';let inf=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');title.className='objtitle';title.textContent=(selectedId===t.id?'◉ Auto před námi':'Rozpoznané vozidlo');meta.className='objmeta';meta.textContent=label(t.distance)+' m • '+t.method;inf.append(title,meta);let val=document.createElement('div');val.className='objval';val.append(document.createTextNode(label(t.speed)),document.createElement('br'));let small=document.createElement('small');small.textContent='km/h';val.append(small);r.append(inf,val);r.style.cursor='default';E.obj.append(r)}}
 function beep(){try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=690;g.gain.setValueAtTime(.0001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.13,audio.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.24);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.25);if(navigator.vibrate)navigator.vibrate([130,80,130])}catch(e){}}
 function drawOverlay(){
   oc.clearRect(0,0,W,H);oc.save();oc.lineWidth=2;oc.font='bold 15px system-ui, sans-serif';
   for(const t of tracks){
-    if(performance.now()-t.lastSeen>1300)continue;
+    if(performance.now()-t.lastSeen>1300||!isConfirmedTrack(t))continue;
     const b=t.box,lead=t.id===selectedId,gap=lead?headwaySeconds:null;
     const bad=lead&&gap!==null&&gap<cfg.gap;
     const color=bad?'#ff655d':lead?'#6df0e9':'#a3ea9a';
@@ -541,7 +575,7 @@ let lastHUD=0;
 function loop(now){if(state==='idle')return;if(drawSource()){if(now-lastProcess>720&&!processBusy){lastProcess=now;processBusy=true;let newMode=chooseMode();if(newMode!==activeMode){activeMode=newMode;}E.mode.textContent='REŽIM: '+(activeMode==='night'?'NOC · AUTOMAT':'DEN · AUTOMAT');const runState=state,runMode=activeMode;readDetections(runMode).then(dets=>{if(state===runState&&activeMode===runMode)matchAndUpdate(dets,performance.now())}).catch(e=>{E.detail.textContent='Detekce: '+e.message}).finally(()=>{processBusy=false})}drawOverlay()}if(now-lastHUD>350){updateHUD();lastHUD=now}frameReq=requestAnimationFrame(loop)}
 $('cameraStart').addEventListener('click',()=>startCamera());$('simStart').addEventListener('click',()=>startSim());$('stop').addEventListener('click',stop);
 $('mute').addEventListener('click',()=>{$('sound').checked=!$('sound').checked;refreshCfg();updateMute()});function updateMute(){$('mute').textContent=$('sound').checked?'♪ Zvuk zapnut':'♪ Zvuk vypnut';$('mute').classList.toggle('active',$('sound').checked)}
-for(let id of ['mode','plateMode','gap','carWidth','lightsWidth','fov','sound'])$(id).addEventListener('change',()=>{refreshCfg();updateMute();if(id==='plateMode'){plateBoxes=[];plateBoxesAt=0;plateLoadFailed=false;tracks.forEach(t=>{t.history=[];t.speed=null});plateStatus(cfg.plateMode==='classic'?'Model SPZ: vypnutý (původní algoritmus)':(plateSession?'Model SPZ: AI připravena':'Model SPZ: čeká na načtení'));if(cfg.plateMode!=='classic'&&state==='camera')ensurePlateModel().catch(()=>{})}if(id==='mode'&&state==='camera')ensureModel().catch(()=>{})});
+for(let id of ['mode','plateMode','gap','carWidth','lightsWidth','lightsSensitivity','fov','sound'])$(id).addEventListener('change',()=>{refreshCfg();updateMute();if(id==='plateMode'){plateBoxes=[];plateBoxesAt=0;plateLoadFailed=false;tracks.forEach(t=>{t.history=[];t.speed=null});plateStatus(cfg.plateMode==='classic'?'Model SPZ: vypnutý (původní algoritmus)':(plateSession?'Model SPZ: AI připravena':'Model SPZ: čeká na načtení'));if(cfg.plateMode!=='classic'&&state==='camera')ensurePlateModel().catch(()=>{})}if(id==='lightsSensitivity'){tracks=tracks.filter(t=>!t.lightOnly);selectedId=null;}if(id==='mode'&&state==='camera')ensureModel().catch(()=>{})});
 $('calibrate').addEventListener('click',()=>{
   if(state==='camera'&&ownMs()!==null&&ownMs()>1.4){msg('Kalibraci prováděj pouze při stání.');return;}
   const t=tracks.find(t=>t.id===selectedId);
