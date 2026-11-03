@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#080f18"><title>RoadLab – automatické měření aut</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Radar">
 <style>
 :root{color-scheme:dark;--bg:#070d13;--panel:#111b26;--panel2:#1a2939;--line:#344c61;--txt:#f2f8fd;--muted:#a5b9c8;--cyan:#79edff;--green:#a8ffd1;--amber:#ffdd95;--red:#ff7774}
 *{box-sizing:border-box}
@@ -47,11 +53,30 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .switch{display:flex;gap:9px;align-items:center;font-size:14px;color:#d9e8f0;margin:0}.switch input{width:18px;height:18px;accent-color:#7ae3f5}.help{font-size:12px;color:var(--muted);margin:9px 0 0}.msg{border-left:3px solid var(--amber);border-radius:8px;background:#352b21;color:#ffe7c0;padding:10px 12px;font-size:12px;margin-top:16px}
 .calRow{display:flex;gap:9px;align-items:end}.calRow .field{flex:1}.calRow .btn{flex:0 0 auto}
 .mini{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:13px}.foot{margin-top:12px;color:var(--muted);font-size:12px}
-.objects{display:flex;flex-direction:column;gap:8px;max-height:none;overflow:visible}.object{display:grid;grid-template-columns:31px 1fr auto;gap:10px;align-items:center;border-radius:12px;border:1px solid #425d71;background:#101f2d;padding:9px;cursor:pointer}.num{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#244d60;color:#b8f8ff;font-size:12px;font-weight:850}.objtitle{font-weight:750}.objmeta{font-size:11px;color:var(--muted)}.objval{font-size:23px;font-weight:850;text-align:right;line-height:1.1;font-variant-numeric:tabular-nums}.objval small{font-size:11px;color:var(--muted);font-weight:450}
+.objects{display:flex;flex-direction:column;gap:8px;max-height:none;overflow:visible}.object{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border-radius:12px;border:1px solid #425d71;background:#101f2d;padding:9px;cursor:pointer}.num{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#244d60;color:#b8f8ff;font-size:12px;font-weight:850}.objtitle{font-weight:750}.objmeta{font-size:11px;color:var(--muted)}.objval{font-size:23px;font-weight:850;text-align:right;line-height:1.1;font-variant-numeric:tabular-nums}.objval small{font-size:11px;color:var(--muted);font-weight:450}
 #toast{position:fixed;z-index:20;left:50%;bottom:calc(168px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(93vw,570px);width:max-content;background:#213c4edb;border:1px solid #96bbd1;border-radius:10px;color:#fff;padding:10px 13px;text-align:center;font-size:13px;box-shadow:0 7px 20px #0008;display:none;pointer-events:none}#toast.on{display:block}
 @media(min-width:690px){.drawer{left:auto;right:0;top:0;bottom:0;width:min(410px,95vw);height:100dvh;max-height:none;border-radius:20px 0 0 20px;border:1px solid #47627a;padding-top:20px;transform:translateX(106%)}.drawer.open{transform:translateX(0)}.drawer-head{top:-20px;margin-top:-14px}.bottombar{max-width:790px;left:50%;transform:translateX(-50%);width:100%}.topbar{padding:calc(14px + env(safe-area-inset-top)) 20px 0}}
 @media(max-width:420px){.metric{padding:8px 7px}.metric .k{font-size:9px}.metric .value{font-size:clamp(21px,6vw,27px)}.metric .unit{font-size:10px}.quick{min-width:41px;height:41px}.brand{font-size:16px}.quick-actions{gap:5px}.controls .btn{font-size:12px;padding:9px 11px}.hudtop{top:calc(66px + env(safe-area-inset-top))}}
 @media(orientation:landscape) and (max-height:520px){.topbar{padding-top:calc(5px + env(safe-area-inset-top))}.hudtop{top:calc(52px + env(safe-area-inset-top))}.bottombar{padding-bottom:calc(4px + env(safe-area-inset-bottom));gap:4px}.metric{padding:4px 9px}.metric .value{font-size:22px}.metric .k{font-size:9px}.controls .btn{min-height:35px;padding:5px 12px}.alert{bottom:98px}.drawer{max-height:96dvh}.top{max-width:570px;margin:0 auto;width:100%}.controls{justify-content:center}}
+/* Kalibrace na výšku a na šířku se ukládá samostatně. */
+.calib-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.calib-step{border-radius:13px;background:#0e202d;border:1px solid #40596b;padding:11px;min-width:0}
+.calib-step.is-current{border-color:var(--cyan);background:#11333e}
+.calib-step strong{display:block;font-size:13px;color:#f1fbff}
+.calib-step .step-state{display:block;margin-top:7px;font-size:11px;color:var(--amber)}
+.calib-step .step-state.saved{color:var(--green)}
+.calib-step p{margin:6px 0 0;font-size:11px;color:var(--muted)}
+.calib-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+.calib-actions .btn{flex:1}
+/* Nabídka instalace nenarušuje živé měření. */
+.install-mask{position:fixed;z-index:30;inset:0;background:#010a11bd;display:none;align-items:center;justify-content:center;padding:20px}
+.install-mask.open{display:flex}
+.install-card{width:min(100%,390px);background:#102231;border:1px solid #6591a4;border-radius:20px;padding:22px;box-shadow:0 18px 70px #000c}
+.install-card h2{font-size:21px;margin:0 0 8px}
+.install-card p{font-size:13px;color:#bdd0de;margin:0 0 16px}
+.install-actions{display:flex;gap:8px;flex-wrap:wrap}
+.install-actions .btn{flex:1 1 42%;font-size:12px;min-width:0}
+.install-actions .btn.never{flex:1 1 100%;background:transparent;color:#a9c0cf}
 @media(prefers-reduced-motion:reduce){.drawer,.shade{transition:none}}
 </style>
 </head>
@@ -99,17 +124,24 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <h3>Zkušební režim</h3>
     <button id="simStart" class="btn" style="width:100%;">◈ Spustit simulaci bez kamery</button>
     <button id="mute" class="btn" type="button" style="width:100%;margin-top:9px">♪ Zvuk zapnut</button>
+    <button id="openInstall" class="btn" type="button" style="width:100%;margin-top:9px">⬇ Nainstalovat aplikaci</button>
     <div class="mini"><span id="focalLabel">Optika: přibližná</span> • <span id="statusDetail">Připraveno</span></div>
     <div class="msg">Experimentální odhad, nikoli radar ani bezpečnostní asistent. Při řízení neovládej telefon. Upevni jej stabilně a změny nastavení prováděj pouze při stání nebo jako spolujezdec.</div>
     <p class="foot">Automatické vyhledávání aut využívá COCO-SSD (TensorFlow.js); pro AI detekci SPZ se používá YOLO11n v ONNX Runtime (model morsetechlab, licence AGPL-3.0, <a href="https://huggingface.co/morsetechlab/yolov11-license-plate-detection" rel="noopener noreferrer" target="_blank" style="color:#b9edff">zdroj a licence</a>). Modely se při prvním načtení stahují přes internet a další rozpoznávání probíhá přímo na telefonu. Původní algoritmus pro SPZ zůstává dostupný samostatně i jako automatická záloha. Bez spolehlivé detekce se rychlost nezobrazí. GPS i kamera vyžadují HTTPS a povolení. V zatáčkách, při předjíždění, v noci i za deště může měření výrazně chybovat.</p>
   </aside>
   <aside id="calibrationPanel" class="drawer" role="dialog" aria-label="Kalibrace kamery" aria-modal="true" aria-hidden="true">
     <div class="drawer-head"><h2>Kalibrace</h2><button type="button" class="close-drawer" aria-label="Zavřít kalibraci">×</button></div>
-    <p class="help">Bez ručního označování: aplikace sama vybere nejbližší vozidlo uprostřed obrazu. Pokud stojíš za autem ve známé vzdálenosti, můžeš zpřesnit ohniskovou vzdálenost kamery. Za jízdy žádné ovládání neprováděj.</p>
+    <p class="help">Pro přesné měření proveď <strong>oba kroky při stání</strong> se stejnou zadní kamerou a bez digitálního přiblížení. Každý směr má vlastní uloženou kalibraci; po otočení telefonu se správná načte automaticky.</p>
+    <div class="calib-steps">
+      <section class="calib-step" id="stepPortrait"><strong>1. Telefon na výšku</strong><span id="calibPortraitStatus" class="step-state">Čeká na kalibraci</span><p>Otoč telefon na výšku a změř vzdálenost ke stojícímu autu.</p></section>
+      <section class="calib-step" id="stepLandscape"><strong>2. Telefon na šířku</strong><span id="calibLandscapeStatus" class="step-state">Čeká na kalibraci</span><p>Otoč telefon na šířku a zopakuj měření.</p></section>
+    </div>
+    <p id="calibCurrent" class="help" role="status">Aktuální poloha telefonu: —</p>
     <h3>Kalibrace ze známé vzdálenosti (při stání)</h3>
     <label for="knownDistance">Skutečná vzdálenost od vybraného auta (m)</label>
-    <div class="calRow"><div class="field"><input id="knownDistance" type="number" min="2" max="200" step="0.5" value="10"></div><button class="btn primary" id="calibrate">Kalibrovat</button></div>
-    <p class="foot">Šířka SPZ se měří automaticky, pokud je dostatečně čitelný její obrys. Jinak se použijí krajní světla nebo šířka auta. Nemusíš nic označovat.</p>
+    <div class="calRow"><div class="field"><input id="knownDistance" type="number" min="2" max="200" step="0.5" value="10"></div><button class="btn primary" id="calibrate">Uložit kalibraci</button></div>
+    <div class="calib-actions"><button id="resetCalibration" class="btn" type="button">Vymazat kalibraci aktuální polohy</button></div>
+    <p class="foot">Zapni kameru a vyčkej na automatické nalezení auta uprostřed. Nejprve se měří podle SPZ, případně světel nebo šířky auta. Žádné ruční označování. Pokud pro daný směr kalibrace chybí, aplikace prozatím použije odhad optiky.</p>
   </aside>
   <aside id="vehiclesPanel" class="drawer" role="dialog" aria-label="Naměřená vozidla" aria-modal="true" aria-hidden="true">
     <div class="drawer-head"><h2>Naměřená vozidla</h2><button type="button" class="close-drawer" aria-label="Zavřít seznam">×</button></div>
@@ -118,6 +150,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   </aside>
 </main>
 <div role="status" aria-live="polite" id="toast"></div>
+<div id="installOffer" class="install-mask" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="installTitle">
+  <section class="install-card">
+    <h2 id="installTitle">Nainstalovat RoadLab?</h2>
+    <p id="installExplanation">Aplikaci pak můžeš spouštět ikonou na telefonu přes celý displej. Kamera a GPS vyžadují povolení; AI modely se mohou stahovat z internetu.</p>
+    <div class="install-actions">
+      <button type="button" class="btn primary" id="installConfirm">Ano, nainstalovat</button>
+      <button type="button" class="btn" id="installLater">Později</button>
+      <button type="button" class="btn never" id="installNever">Ne, už se neptej</button>
+    </div>
+  </section>
+</div>
 <video id="rawVideo" playsinline muted autoplay style="display:none"></video>
 <script>
 (()=>{'use strict';
@@ -126,13 +169,36 @@ function stageSize(){const aspect=Math.max(.38,Math.min(3.2,window.innerWidth/Ma
 let {w:W,h:H}=stageSize();photo.width=overlay.width=W;photo.height=overlay.height=H;let stageAspect=W/H;
 
 const E={own:$('ownSpeed'),dist:$('leadDistance'),gap:$('headway'),obj:$('objects'),count:$('count'),alert:$('alert'),mode:$('modeBadge'),gps:$('gpsBadge'),model:$('modelBadge'),detail:$('statusDetail'),badge:$('runBadge'),empty:$('empty'),toast:$('toast')};
-const PKEY='roadlab-cz-v01'; let plateSession=null,plateLoading=null,plateLoadFailed=false,plateBoxes=[],plateBoxesAt=0,plateBusy=false,plateWarmupAt=0; let cfg={},state='idle',stream=null,watchId=null,frameReq=0,processBusy=false,lastProcess=0,aiModel=null,aiLoadPromise=null,tracks=[],nextId=1,selectedId=null,toastTimer=null,audio=null,lastAlarm=0,headwaySeconds=null,simT0=0,activeMode='day',gps={speed:null,accuracy:null,time:0,lastPos:null},simSpeed=78,calibFocal=null,seq=0;
+const PKEY='roadlab-cz-v01'; let plateSession=null,plateLoading=null,plateLoadFailed=false,plateBoxes=[],plateBoxesAt=0,plateBusy=false,plateWarmupAt=0; let cfg={},state='idle',stream=null,watchId=null,frameReq=0,processBusy=false,lastProcess=0,aiModel=null,aiLoadPromise=null,tracks=[],nextId=1,selectedId=null,toastTimer=null,audio=null,lastAlarm=0,headwaySeconds=null,simT0=0,activeMode='day',gps={speed:null,accuracy:null,time:0,lastPos:null},simSpeed=78,calibFocal=null,calibrations={portrait:null,landscape:null},stageOrientation=window.innerWidth>=window.innerHeight?'landscape':'portrait',seq=0;
 function num(id,def,min,max){let v=Number($(id).value);return Number.isFinite(v)&&v>=min&&v<=max?v:def}
 function refreshCfg(){cfg={mode:$('mode').value,plateMode:$('plateMode').value,gap:num('gap',3,2,3),carWidth:num('carWidth',1.8,1.3,2.5),lightsWidth:num('lightsWidth',1.35,.75,2.2),fov:num('fov',65,35,100),sound:$('sound').checked};persist();updateFocal()}
-function persist(){try{localStorage.setItem(PKEY,JSON.stringify({mode:cfg.mode,plateMode:cfg.plateMode,gap:cfg.gap,carWidth:cfg.carWidth,lightsWidth:cfg.lightsWidth,fov:cfg.fov,sound:cfg.sound,calibFocal:calibFocal===null?null:calibFocal*640/W}))}catch(e){}}
-function loadCfg(){try{let p=JSON.parse(localStorage.getItem(PKEY)||'{}');for(let k of ['mode','plateMode','gap','carWidth','lightsWidth','fov'])if(p[k]!=null)$(k).value=p[k];if(typeof p.sound==='boolean')$('sound').checked=p.sound;calibFocal=Number.isFinite(p.calibFocal)&&p.calibFocal>0?p.calibFocal*W/640:null}catch(e){}refreshCfg()}
+function persist(){try{localStorage.setItem(PKEY,JSON.stringify({mode:cfg.mode,plateMode:cfg.plateMode,gap:cfg.gap,carWidth:cfg.carWidth,lightsWidth:cfg.lightsWidth,fov:cfg.fov,sound:cfg.sound,calibrations}))}catch(e){}}
+function loadCfg(){try{
+  let p=JSON.parse(localStorage.getItem(PKEY)||'{}');
+  for(let k of ['mode','plateMode','gap','carWidth','lightsWidth','fov'])if(p[k]!=null)$(k).value=p[k];
+  if(typeof p.sound==='boolean')$('sound').checked=p.sound;
+  if(p.calibrations&&typeof p.calibrations==='object'){
+    for(const k of ['portrait','landscape']){const v=p.calibrations[k];calibrations[k]=Number.isFinite(v)&&v>0&&v<15?v:null;}
+  }else if(Number.isFinite(p.calibFocal)&&p.calibFocal>0){
+    // Migrace starší jediné kalibrace: přiřaď ji aktuální orientaci.
+    calibrations[stageOrientation]=p.calibFocal/640;
+  }
+}catch(e){}
+activateCalibration();refreshCfg()}
 let videoCropFactor=1;
-function focal(){return calibFocal || (W*videoCropFactor)/(2*Math.tan(cfg.fov*Math.PI/360))}function updateFocal(){$('focalLabel').textContent='f = '+Math.round(focal())+' px '+(calibFocal?'(kalibrováno)':'(odhad FOV)')}
+function activateCalibration(){const v=calibrations[stageOrientation];calibFocal=Number.isFinite(v)&&v>0?v*W:null;}
+function updateCalibStatus(){
+  for(const [key,id,stepId] of [['portrait','calibPortraitStatus','stepPortrait'],['landscape','calibLandscapeStatus','stepLandscape']]){
+    const saved=calibrations[key]!==null,el=$(id);
+    el.textContent=saved?'✓ Uloženo':'Čeká na kalibraci';el.classList.toggle('saved',saved);
+    $(stepId).classList.toggle('is-current',stageOrientation===key);
+  }
+  const orientText=stageOrientation==='portrait'?'na výšku':'na šířku';
+  $('calibCurrent').textContent='Aktuálně: '+orientText+' · '+(calibFocal?'používá se uložená kalibrace':'zatím odhad zorného úhlu');
+  $('calibrate').textContent='Uložit pro '+(stageOrientation==='portrait'?'výšku':'šířku');
+}
+function focal(){return calibFocal || (W*videoCropFactor)/(2*Math.tan(cfg.fov*Math.PI/360))}
+function updateFocal(){$('focalLabel').textContent='f = '+Math.round(focal())+' px '+(calibFocal?'(kalibrováno '+(stageOrientation==='portrait'?'na výšku':'na šířku')+')':'(odhad FOV)');updateCalibStatus()}
 function msg(s){E.toast.textContent=s;E.toast.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>E.toast.classList.remove('on'),3900)}
 function gpsValid(){return state==='sim'||(gps.speed!==null&&Date.now()-gps.time<5000&&gps.accuracy!==null&&gps.accuracy<65)}
 function ownMs(){return state==='sim'?simSpeed/3.6:gpsValid()?gps.speed:null}
@@ -449,7 +515,7 @@ function matchAndUpdate(dets,now){
 function estimateSpeed(t,ego){let h=t.history.filter(x=>t.history.at(-1).time-x.time<=6500);if(state!=='sim'&&(t.pixelWidth<14||t.quality<.33))return null;if(h.length<4||h.at(-1).time-h[0].time<1800||ego===null)return null;let t0=h[0].time/1000,ts=0,ds=0,n=h.length;for(let p of h){ts+=p.time/1000-t0;ds+=p.d}let mt=ts/n,md=ds/n,cov=0,vt=0;for(let p of h){let z=p.time/1000-t0-mt;cov+=z*(p.d-md);vt+=z*z}if(vt<.1)return null;let slope=cov/vt,egos=h.map(x=>x.ego).filter(x=>x!==null),meanEgo=egos.length?egos.reduce((a,b)=>a+b,0)/egos.length:ego,speed=(meanEgo+slope)*3.6;if(speed<0||speed>210||Math.abs(slope)>40)return null;return speed}
 function label(s){return s===null||!Number.isFinite(s)?'—':Math.round(s).toString()}
 function updateHUD(){const ego=ownMs();E.own.innerHTML=label(ego===null?null:ego*3.6)+'<span class="unit">km/h</span>';if(state==='idle')E.gps.textContent='GPS: —';else if(state==='sim')E.gps.textContent='GPS: SIMULACE';else E.gps.textContent=gpsValid()?'GPS: ±'+Math.round(gps.accuracy)+' m':'GPS: ČEKÁM / NEPŘESNÁ';let lead=tracks.find(t=>t.id===selectedId);let d=lead?.distance??null;headwaySeconds=ego!==null&&ego>2.8&&d!==null?d/ego:null;E.dist.innerHTML=label(d)+'<span class="unit">m</span>';E.gap.innerHTML=(headwaySeconds===null?'—':headwaySeconds.toFixed(1))+'<span class="unit">s</span>';let inLane=lead&&Math.abs(lead.box.x+lead.box.w/2-W/2)<W*.19;let alert=headwaySeconds!==null&&headwaySeconds<cfg.gap&&lead&&inLane&&lead.seenCount>=4&&lead.quality>=.35&&performance.now()-lead.lastSeen<1300&&state!=='idle';E.gap.classList.toggle('danger',!!alert);E.alert.classList.toggle('on',!!alert);if(alert&&performance.now()-lastAlarm>3800){lastAlarm=performance.now();if(cfg.sound)beep()}
-E.count.textContent=tracks.length;let visible=tracks.filter(t=>performance.now()-t.lastSeen<1200).sort((a,b)=>a.distance-b.distance);E.obj.replaceChildren();if(!visible.length){let p=document.createElement('p');p.className='help';p.textContent=state==='idle'?'Nejsou žádná měření.':'Čekám na automatické rozpoznání SPZ, aut nebo světel…';E.obj.append(p)}for(let t of visible){let r=document.createElement('div');r.className='object';let n=document.createElement('div');n.className='num';n.textContent=t.id;let inf=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');title.className='objtitle';title.textContent=(selectedId===t.id?'◉ Automaticky před námi':'Auto '+t.id);meta.className='objmeta';meta.textContent=label(t.distance)+' m • '+t.method;inf.append(title,meta);let val=document.createElement('div');val.className='objval';val.append(document.createTextNode(label(t.speed)),document.createElement('br'));let small=document.createElement('small');small.textContent='km/h';val.append(small);r.append(n,inf,val);r.style.cursor='default';E.obj.append(r)}}
+E.count.textContent=tracks.length;let visible=tracks.filter(t=>performance.now()-t.lastSeen<1200).sort((a,b)=>a.distance-b.distance);E.obj.replaceChildren();if(!visible.length){let p=document.createElement('p');p.className='help';p.textContent=state==='idle'?'Nejsou žádná měření.':'Čekám na automatické rozpoznání SPZ, aut nebo světel…';E.obj.append(p)}for(let t of visible){let r=document.createElement('div');r.className='object';let inf=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');title.className='objtitle';title.textContent=(selectedId===t.id?'◉ Auto před námi':'Rozpoznané vozidlo');meta.className='objmeta';meta.textContent=label(t.distance)+' m • '+t.method;inf.append(title,meta);let val=document.createElement('div');val.className='objval';val.append(document.createTextNode(label(t.speed)),document.createElement('br'));let small=document.createElement('small');small.textContent='km/h';val.append(small);r.append(inf,val);r.style.cursor='default';E.obj.append(r)}}
 function beep(){try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=690;g.gain.setValueAtTime(.0001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.13,audio.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.24);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.25);if(navigator.vibrate)navigator.vibrate([130,80,130])}catch(e){}}
 function drawOverlay(){
   oc.clearRect(0,0,W,H);oc.save();oc.lineWidth=2;oc.font='bold 15px system-ui, sans-serif';
@@ -459,7 +525,7 @@ function drawOverlay(){
     const bad=lead&&gap!==null&&gap<cfg.gap;
     const color=bad?'#ff655d':lead?'#6df0e9':'#a3ea9a';
     oc.strokeStyle=color;oc.lineWidth=lead?3:2;oc.strokeRect(b.x,b.y,b.w,b.h);
-    const line='AUTO '+t.id+'  '+label(t.speed)+' km/h  ·  '+label(t.distance)+' m',tw=oc.measureText(line).width;
+    const line=label(t.speed)+' km/h  ·  '+label(t.distance)+' m',tw=oc.measureText(line).width;
     const lx=Math.max(0,Math.min(W-tw-14,b.x)),ly=Math.max(24,b.y-10);
     oc.fillStyle='#05131ce8';oc.fillRect(lx,ly-24,tw+14,25);oc.fillStyle=color;oc.fillText(line,lx+7,ly-7);
     oc.font='11px system-ui';oc.fillStyle='#e5f5f9';oc.fillText(t.method,lx+7,Math.min(H-5,ly+12));oc.font='bold 15px system-ui';
@@ -484,10 +550,24 @@ $('calibrate').addEventListener('click',()=>{
   if(!Number.isFinite(realD)||!t.pixelWidth||!t.realWidth){msg('Zadej známou vzdálenost a vyčkej na rozpoznání vozidla.');return;}
   const f=realD*t.pixelWidth/t.realWidth;
   if(f<80||f>W*15){msg('Kalibrace nevychází; ověř vzdálenost a směr kamery.');return;}
-  calibFocal=f;tracks.forEach(x=>{x.history=[];x.speed=null;});
-  refreshCfg();msg('Optika automaticky kalibrována podle '+t.method+'. Hotovo.');
+  calibrations[stageOrientation]=f/W;
+  activateCalibration();tracks.forEach(x=>{x.history=[];x.speed=null;});
+  refreshCfg();msg('Kalibrace pro '+(stageOrientation==='portrait'?'výšku':'šířku')+' uložena podle '+t.method+'.');
 });
-window.addEventListener('resize',()=>{const {w,h}=stageSize(),newAspect=w/h;if(Math.abs(Math.log(newAspect/stageAspect))<.20)return;const ratio=w/W;W=w;H=h;stageAspect=newAspect;photo.width=overlay.width=W;photo.height=overlay.height=H;if(calibFocal){calibFocal=null;persist();msg('Po otočení telefonu je nutné novou kalibraci optiky provést při stání.');}tracks=[];selectedId=null;processBusy=false;updateFocal();updateHUD()});
+$('resetCalibration').addEventListener('click',()=>{
+  calibrations[stageOrientation]=null;activateCalibration();
+  tracks.forEach(x=>{x.history=[];x.speed=null;});
+  persist();updateFocal();msg('Kalibrace pro '+(stageOrientation==='portrait'?'výšku':'šířku')+' byla vymazána.');
+});
+window.addEventListener('resize',()=>{
+  const {w,h}=stageSize(),newAspect=w/h;
+  const nextOrientation=window.innerWidth>=window.innerHeight?'landscape':'portrait';
+  if(Math.abs(Math.log(newAspect/stageAspect))<.20&&nextOrientation===stageOrientation)return;
+  const oldOrientation=stageOrientation;W=w;H=h;stageAspect=newAspect;stageOrientation=nextOrientation;
+  photo.width=overlay.width=W;photo.height=overlay.height=H;
+  activateCalibration();tracks=[];selectedId=null;processBusy=false;updateFocal();updateHUD();
+  if(oldOrientation!==nextOrientation)msg(calibFocal?'Načtena uložená kalibrace pro '+(nextOrientation==='portrait'?'výšku.':'šířku.'):'Pro tuto orientaci kalibrace zatím chybí. Použije se odhad optiky.');
+});
 window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(x=>x.stop())});
 loadCfg();updateMute();updateFocal();updateHUD();plateStatus(cfg.plateMode==='classic'?'Model SPZ: vypnutý (původní algoritmus)':'Model SPZ: načte se při spuštění kamery');
 
@@ -510,6 +590,49 @@ $('gapToggle').addEventListener('click',()=>{$('gap').value=$('gap').value==='2'
 $('gap').addEventListener('change',syncGapButton);syncGapButton();
 for(const id of ['cameraStart','simStart'])$(id).addEventListener('click',()=>showDrawer(null));
 
+// Instalace PWA: systémový dialog je vyvolán výhradně po potvrzení uživatelem.
+const INSTALL_NEVER='roadlab-install-never-v1',INSTALL_LATER='roadlab-install-later-session-v1';
+let deferredInstallPrompt=null,installManualHelp=false,installInstalled=false,installOfferShown=false;
+function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true}
+function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1}
+function installAllowed(){try{return !standalone()&&!installInstalled&&!localStorage.getItem(INSTALL_NEVER)&&!sessionStorage.getItem(INSTALL_LATER)}catch(e){return !standalone()&&!installInstalled}}
+function hideInstallOffer(){const el=$('installOffer');el.classList.remove('open');el.setAttribute('aria-hidden','true');installOfferShown=false;}
+function showInstallOffer(manual=false){
+  if(!manual&&!installAllowed())return;
+  if(state!=='idle')return;
+  if(!manual&&!deferredInstallPrompt&&!isIOS())return;
+  installManualHelp=false;
+  $('installConfirm').textContent='Ano, nainstalovat';
+  $('installExplanation').textContent='Aplikaci pak můžeš spouštět ikonou na telefonu přes celý displej. Kamera a GPS vyžadují povolení; AI modely se mohou stahovat z internetu.';
+  $('installOffer').classList.add('open');$('installOffer').setAttribute('aria-hidden','false');
+  installOfferShown=true;
+  $('installConfirm').focus({preventScroll:true});
+}
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredInstallPrompt=e;
+  if(installAllowed()&&state==='idle')setTimeout(()=>showInstallOffer(),1000);
+});
+window.addEventListener('appinstalled',()=>{
+  installInstalled=true;deferredInstallPrompt=null;hideInstallOffer();
+  try{localStorage.setItem(INSTALL_NEVER,'installed')}catch(e){}
+});
+$('installConfirm').addEventListener('click',async()=>{
+  if(installManualHelp){try{sessionStorage.setItem(INSTALL_LATER,'1')}catch(e){}hideInstallOffer();return;}
+  if(deferredInstallPrompt){
+    const event=deferredInstallPrompt;deferredInstallPrompt=null;hideInstallOffer();
+    try{await event.prompt();const result=await event.userChoice;if(result.outcome!=='accepted'){try{sessionStorage.setItem(INSTALL_LATER,'1')}catch(e){}}}
+    catch(e){msg('Instalaci spusť z nabídky prohlížeče.');}
+  }else{
+    installManualHelp=true;
+    $('installExplanation').textContent=isIOS()?'V Safari stiskni Sdílet a vyber „Přidat na plochu“. Potom spusť aplikaci ikonou na ploše.':'V nabídce prohlížeče (⋮) vyber „Nainstalovat aplikaci“ nebo „Přidat na plochu“.';
+    $('installConfirm').textContent='Rozumím';
+  }
+});
+$('installLater').addEventListener('click',()=>{try{sessionStorage.setItem(INSTALL_LATER,'1')}catch(e){}hideInstallOffer()});
+$('installNever').addEventListener('click',()=>{try{localStorage.setItem(INSTALL_NEVER,'1')}catch(e){}hideInstallOffer()});
+$('openInstall').addEventListener('click',()=>{showDrawer(null);showInstallOffer(true)});
+if(isIOS())setTimeout(()=>showInstallOffer(),2300);
+if('serviceWorker' in navigator&&window.isSecureContext){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 
 })();
 </script>
