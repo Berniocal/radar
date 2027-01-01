@@ -113,17 +113,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <aside id="settingsPanel" class="drawer" role="dialog" aria-label="Nastavení měření" aria-modal="true" aria-hidden="true">
     <div class="drawer-head"><h2>Nastavení</h2><button type="button" class="close-drawer" aria-label="Zavřít nastavení">×</button></div>
     <div class="settings">
-      <div class="field wide"><label for="plateMode">Rozpoznávání SPZ</label><select id="plateMode"><option value="auto">Automaticky – AI, při neúspěchu původní algoritmus</option><option value="ai">AI model SPZ (bez původního algoritmu)</option><option value="classic">Původní algoritmus (bez AI pro SPZ)</option></select><p class="help">AI rozpoznávání aut COCO-SSD zůstává ve všech třech volbách. V noci jsou záložní metodou světla, poté šířka auta. Žádné ruční označování.</p><div class="mini" id="plateModelStatus" role="status">Model SPZ: zatím nenačten</div></div>
-      <div class="field wide"><label for="mode">Způsob rozpoznání</label><select id="mode"><option value="auto">Automaticky den / noc</option><option value="day">Den – AI / SPZ / šířka</option><option value="night">Noc – SPZ / světla / AI</option></select></div>
+      <div class="field wide"><label for="plateMode">Rozpoznávání SPZ</label><select id="plateMode"><option value="auto">Automaticky – AI, při neúspěchu původní algoritmus</option><option value="ai">AI model SPZ (bez původního algoritmu)</option><option value="classic">Původní algoritmus (bez AI pro SPZ)</option></select><p class="help">AI rozpoznávání aut COCO-SSD zůstává ve všech třech volbách. SPZ má přednost. V noci lze použít jen ověřenou dvojici zadních světel; při nejistotě se měření nezobrazí.</p><div class="mini" id="plateModelStatus" role="status">Model SPZ: zatím nenačten</div></div>
+      <div class="field wide"><label for="mode">Způsob rozpoznání</label><select id="mode"><option value="auto">Automaticky den / noc</option><option value="day">Den – SPZ / volitelně šířka</option><option value="night">Noc – SPZ / ověřená světla</option></select></div>
       <select id="gap" hidden aria-label="Požadovaný časový odstup"><option value="2">2</option><option value="3" selected>3</option></select>
       <div class="field"><label for="carWidth">Průměrná šířka vozidla (m)</label><input id="carWidth" type="number" min="1.3" max="2.5" step="0.05" value="1.80"></div>
       <div class="field"><label for="lightsWidth">Rozteč středů světel (m) – záloha</label><input id="lightsWidth" type="number" min="0.75" max="2.2" step="0.05" value="1.35"></div>
-      <div class="field wide"><label for="vehicleSource">Zobrazení rozpoznaných aut</label><select id="vehicleSource"><option value="verified" selected>Pouze auta potvrzená AI (doporučeno)</option><option value="extended">Rozšířené – i samostatná SPZ a světla</option></select><p class="help">Ve výchozím režimu AI rozhoduje, zda je v obraze auto. SPZ a zadní světla slouží jen k měření jeho vzdálenosti, ale samy nevytvářejí další auta. Rozšířený režim ponechává experimentální noční zálohu pro vozidla, která AI přehlédne.</p></div>
-      <div class="field wide"><label for="lightsSensitivity">Citlivost nočního rozpoznávání světel</label><select id="lightsSensitivity"><option value="strict" selected>Přísná – méně falešných aut (doporučeno)</option><option value="balanced">Vyvážená</option><option value="sensitive">Citlivá – zachytí i slabší světla</option></select><p class="help">Samostatná dvojice světel musí být opakovaně potvrzená. Rozpoznávání SPZ ani aut pomocí AI toto nastavení neomezuje.</p></div>
+      <div class="field wide"><label for="vehicleSource">Podklad pro měření vozidel</label><select id="vehicleSource"><option value="verified" selected>SPZ + ověřená světla (doporučeno)</option><option value="plate">Pouze SPZ – bez světel a odhadu šířky</option><option value="daywidth">SPZ + světla + šířka ve dne</option></select><p class="help">AI musí rozpoznat celé vozidlo. Samostatná světla nikdy nevytvářejí nové auto. V noci se použije SPZ nebo souměrná dvojice zadních světel potvrzená v několika snímcích. Odhad podle šířky auta ve dne je samostatná volitelná záloha.</p></div>
+      <div class="field wide"><label for="lightsSensitivity">Citlivost nočního rozpoznávání světel</label><select id="lightsSensitivity"><option value="strict" selected>Přísná – méně falešných aut (doporučeno)</option><option value="balanced">Vyvážená</option><option value="sensitive">Citlivá – zachytí i slabší světla</option></select><p class="help">Dvojice musí být na stejném autě, podobně velká a jasná, ve stejné výšce a na opačných stranách. Citlivost mění práh jasu a počet potvrzení, nikoli požadavek souměrnosti.</p></div>
       <div class="field"><label for="fov">Vodorovný úhel kamery (°)</label><input id="fov" type="number" min="35" max="100" step="1" value="65"></div>
       <div class="field"><label for="sound">Výstražný zvuk</label><label class="switch"><input id="sound" type="checkbox" checked> Zvuk a vibrace</label></div>
     </div>
-    <h3>Zkušební režim</h3>
+    <h3>Zkušební režim</h3><div class="mini">Radar · verze 4</div>
     <button id="simStart" class="btn" style="width:100%;">◈ Spustit simulaci bez kamery</button>
     <button id="mute" class="btn" type="button" style="width:100%;margin-top:9px">♪ Zvuk zapnut</button>
     <button id="openInstall" class="btn" type="button" style="width:100%;margin-top:9px">⬇ Nainstalovat aplikaci</button>
@@ -143,7 +143,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <label for="knownDistance">Skutečná vzdálenost od vybraného auta (m)</label>
     <div class="calRow"><div class="field"><input id="knownDistance" type="number" min="2" max="200" step="0.5" value="10"></div><button class="btn primary" id="calibrate">Uložit kalibraci</button></div>
     <div class="calib-actions"><button id="resetCalibration" class="btn" type="button">Vymazat kalibraci aktuální polohy</button></div>
-    <p class="foot">Zapni kameru a vyčkej na automatické nalezení auta uprostřed. Nejprve se měří podle SPZ, případně světel nebo šířky auta. Žádné ruční označování. Pokud pro daný směr kalibrace chybí, aplikace prozatím použije odhad optiky.</p>
+    <p class="foot">Zapni kameru a vyčkej na automatické nalezení auta uprostřed. Nejprve se měří podle SPZ, případně ověřené dvojice světel v noci nebo šířky auta ve dne. Při zapnutí režimu Pouze SPZ jsou záložní metody vypnuté. Pokud pro daný směr kalibrace chybí, aplikace prozatím použije odhad optiky.</p>
   </aside>
   <aside id="vehiclesPanel" class="drawer" role="dialog" aria-label="Naměřená vozidla" aria-modal="true" aria-hidden="true">
     <div class="drawer-head"><h2>Naměřená vozidla</h2><button type="button" class="close-drawer" aria-label="Zavřít seznam">×</button></div>
@@ -171,13 +171,15 @@ function stageSize(){const aspect=Math.max(.38,Math.min(3.2,window.innerWidth/Ma
 let {w:W,h:H}=stageSize();photo.width=overlay.width=W;photo.height=overlay.height=H;let stageAspect=W/H;
 
 const E={own:$('ownSpeed'),dist:$('leadDistance'),gap:$('headway'),obj:$('objects'),count:$('count'),alert:$('alert'),mode:$('modeBadge'),gps:$('gpsBadge'),model:$('modelBadge'),detail:$('statusDetail'),badge:$('runBadge'),empty:$('empty'),toast:$('toast')};
-const PKEY='roadlab-cz-v01'; let plateSession=null,plateLoading=null,plateLoadFailed=false,plateBoxes=[],plateBoxesAt=0,plateBusy=false,plateWarmupAt=0; let cfg={},state='idle',stream=null,watchId=null,frameReq=0,processBusy=false,lastProcess=0,aiModel=null,aiLoadPromise=null,tracks=[],nextId=1,selectedId=null,toastTimer=null,audio=null,lastAlarm=0,headwaySeconds=null,simT0=0,activeMode='day',gps={speed:null,accuracy:null,time:0,lastPos:null},simSpeed=78,calibFocal=null,calibrations={portrait:null,landscape:null},stageOrientation=window.innerWidth>=window.innerHeight?'landscape':'portrait',seq=0;
+const PKEY='roadlab-cz-v01'; let plateSession=null,plateLoading=null,plateLoadFailed=false,plateBoxes=[],plateBoxesAt=0,plateBusy=false,plateWarmupAt=0; let cfg={},state='idle',stream=null,watchId=null,frameReq=0,processBusy=false,lastProcess=0,aiModel=null,aiLoadPromise=null,tracks=[],nextId=1,selectedId=null,toastTimer=null,audio=null,lastAlarm=0,headwaySeconds=null,simT0=0,activeMode='day',gps={speed:null,accuracy:null,time:0,lastPos:null},simSpeed=78,calibFocal=null,calibrations={portrait:null,landscape:null},stageOrientation=window.innerWidth>=window.innerHeight?'landscape':'portrait',seq=0,detectionEpoch=0;
 function num(id,def,min,max){let v=Number($(id).value);return Number.isFinite(v)&&v>=min&&v<=max?v:def}
 function refreshCfg(){cfg={mode:$('mode').value,plateMode:$('plateMode').value,gap:num('gap',3,2,3),carWidth:num('carWidth',1.8,1.3,2.5),lightsWidth:num('lightsWidth',1.35,.75,2.2),lightsSensitivity:$('lightsSensitivity').value,vehicleSource:$('vehicleSource').value,fov:num('fov',65,35,100),sound:$('sound').checked};persist();updateFocal()}
 function persist(){try{localStorage.setItem(PKEY,JSON.stringify({mode:cfg.mode,plateMode:cfg.plateMode,gap:cfg.gap,carWidth:cfg.carWidth,lightsWidth:cfg.lightsWidth,lightsSensitivity:cfg.lightsSensitivity,vehicleSource:cfg.vehicleSource,fov:cfg.fov,sound:cfg.sound,calibrations}))}catch(e){}}
 function loadCfg(){try{
   let p=JSON.parse(localStorage.getItem(PKEY)||'{}');
-  for(let k of ['mode','plateMode','gap','carWidth','lightsWidth','lightsSensitivity','vehicleSource','fov'])if(p[k]!=null)$(k).value=p[k];
+  for(let k of ['mode','plateMode','gap','carWidth','lightsWidth','lightsSensitivity','fov'])if(p[k]!=null)$(k).value=p[k];
+  // Staré rozšířené nastavení už nesmí vytvářet samostatná auta ze světel.
+  $('vehicleSource').value=['plate','daywidth'].includes(p.vehicleSource)?p.vehicleSource:'verified';
   if(typeof p.sound==='boolean')$('sound').checked=p.sound;
   if(p.calibrations&&typeof p.calibrations==='object'){
     for(const k of ['portrait','landscape']){const v=p.calibrations[k];calibrations[k]=Number.isFinite(v)&&v>0&&v<15?v:null;}
@@ -258,53 +260,42 @@ function decodePlateBoxes(out,scale,padX,padY){
   for(const box of cand){if(result.length>=30)break;if(result.some(x=>plateInter(x,box)/Math.max(1,(x.w*x.h+box.w*box.h-plateInter(x,box)))>.42))continue;result.push(box)}
   return result;
 }
-async function detectPlatesAI(){
+async function detectPlatesAI(source=photo){
   const session=plateSession;if(!session)return [];
   const scale=Math.min(640/W,640/H),rw=Math.round(W*scale),rh=Math.round(H*scale),padX=Math.floor((640-rw)/2),padY=Math.floor((640-rh)/2);
-  plateCtx.fillStyle='#727272';plateCtx.fillRect(0,0,640,640);plateCtx.drawImage(photo,0,0,W,H,padX,padY,rw,rh);
+  plateCtx.fillStyle='#727272';plateCtx.fillRect(0,0,640,640);plateCtx.drawImage(source,0,0,W,H,padX,padY,rw,rh);
   const pixels=plateCtx.getImageData(0,0,640,640).data;
   let tensor=new Float32Array(3*640*640);
   for(let i=0;i<640*640;i++){const j=i*4;tensor[i]=pixels[j]/255;tensor[i+640*640]=pixels[j+1]/255;tensor[i+2*640*640]=pixels[j+2]/255}
   const input=session.inputNames[0],outputs=await session.run({[input]:new window.ort.Tensor('float32',tensor,[1,3,640,640])});
   return decodePlateBoxes(outputs[session.outputNames[0]],scale,padX,padY);
 }
-async function getPlatesAI(){
+async function getPlatesAI(source=photo){
   if(cfg.plateMode==='classic'||state!=='camera')return [];
   if(!plateSession){if(!plateLoading&&!plateLoadFailed)ensurePlateModel().catch(()=>{});return []}
   // Nikdy nepoužívej starý rámeček SPZ: jeho stejná šířka by zkreslila rychlost.
   if(plateBusy)return [];
   plateBusy=true;
-  try{plateBoxes=await detectPlatesAI();plateBoxesAt=performance.now();return plateBoxes}
+  try{plateBoxes=await detectPlatesAI(source);plateBoxesAt=performance.now();return plateBoxes}
   catch(e){plateLoadFailed=true;plateSession=null;plateBoxes=[];plateStatus('AI SPZ selhala, '+(cfg.plateMode==='auto'?'aktivní původní algoritmus':'záloha: světla / šířka'));return []}
   finally{plateBusy=false}
 }
 function attachAIPlates(cars,plates){
-  const unmatched=[];
   for(const p of plates){
-    let found=null,best=Infinity;
+    if(p.confidence<.55||p.w<15)continue;
+    let found=null,best=Infinity,second=Infinity;
     for(const car of cars){
       const cx=p.x+p.w/2,cy=p.y+p.h/2,carCx=car.x+car.w/2;
-      if(cx<car.x-car.w*.08||cx>car.x+car.w*1.08||cy<car.y+car.h*.34||cy>car.y+car.h*1.2)continue;
+      if(Math.abs(cx-carCx)>car.w*.23||cy<car.y+car.h*.45||cy>car.y+car.h*1.03||
+         p.w/car.w<.10||p.w/car.w>.55)continue;
       const score=Math.abs(cx-carCx)/Math.max(1,car.w)+Math.abs(cy-(car.y+car.h*.78))/Math.max(1,car.h);
-      if(score<best){best=score;found=car}
+      if(score<best){second=best;best=score;found=car}else if(score<second)second=score;
     }
-    if(found&&best<.8){if(!found.aiPlate||p.confidence>found.aiPlate.confidence)found.aiPlate=p}
-    else unmatched.push(p);
-  }
-  // Osamocená SPZ může být i reklama či odlesk: ve výchozím režimu NIKDY nevytváří auto.
-  // V rozšířeném režimu je povolena jen velmi sebejistá SPZ a potvrzení v několika snímcích.
-  if(cfg.vehicleSource!=='extended')return;
-  for(const p of unmatched){
-    if(p.confidence<.75||p.w<17)continue;
-    const w=Math.min(W,p.w*cfg.carWidth/.52),h=w*.62;
-    const x=Math.max(0,Math.min(W-w,p.x+p.w/2-w/2));
-    const y=Math.max(0,Math.min(H-h,p.y+p.h/2-h*.77));
-    if(w<35||h<20)continue;
-    cars.push({x,y,w,h,method:'plate',confidence:p.confidence,aiPlate:p});
+    if(found&&best<.48&&second-best>.06&&(!found.aiPlate||p.confidence>found.aiPlate.confidence))found.aiPlate=p;
   }
 }
 
-function stop(){state='idle';plateBoxes=[];plateBoxesAt=0;if(stream){stream.getTracks().forEach(x=>x.stop());stream=null}if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}cancelAnimationFrame(frameReq);frameReq=0;tracks=[];selectedId=null;gps={speed:null,accuracy:null,time:0,lastPos:null};pc.clearRect(0,0,W,H);oc.clearRect(0,0,W,H);E.badge.textContent='● Neaktivní';E.empty.style.display='grid';E.model.textContent='DETEKCE: —';E.gps.textContent='GPS: —';E.mode.textContent='REŽIM: —';E.alert.classList.remove('on');$('stop').disabled=true;$('cameraStart').disabled=false;$('simStart').disabled=false;updateHUD()}
+function stop(){detectionEpoch++;state='idle';plateBoxes=[];plateBoxesAt=0;if(stream){stream.getTracks().forEach(x=>x.stop());stream=null}if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}cancelAnimationFrame(frameReq);frameReq=0;tracks=[];selectedId=null;gps={speed:null,accuracy:null,time:0,lastPos:null};pc.clearRect(0,0,W,H);oc.clearRect(0,0,W,H);E.badge.textContent='● Neaktivní';E.empty.style.display='grid';E.model.textContent='DETEKCE: —';E.gps.textContent='GPS: —';E.mode.textContent='REŽIM: —';E.alert.classList.remove('on');$('stop').disabled=true;$('cameraStart').disabled=false;$('simStart').disabled=false;updateHUD()}
 async function startCamera(){stop();if(!navigator.mediaDevices?.getUserMedia){msg('Pro kameru otevři stránku přes HTTPS a povol přístup.');return}state='camera';try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}}});video.srcObject=stream;await video.play();startGPS();uiStarted('● Kamera běží');frameReq=requestAnimationFrame(loop);ensureModel().catch(()=>{});if(cfg.plateMode!=='classic')ensurePlateModel().catch(()=>{});}catch(e){stop();msg('Kameru se nepodařilo spustit: '+e.message)}}
 function startSim(){stop();state='sim';simT0=performance.now();simSpeed=78;uiStarted('● Simulace');frameReq=requestAnimationFrame(loop)}
 function uiStarted(s){E.badge.textContent=s;if(state==='sim')E.model.textContent='DETEKCE: SIM';E.empty.style.display='none';$('cameraStart').disabled=true;$('simStart').disabled=true;$('stop').disabled=false}
@@ -320,7 +311,7 @@ let all=simCars(t);all.sort((a,b)=>b.d-a.d);
 for(let c of all){let x=c.cx-c.pw/2,y=c.cy-c.ph/2;pc.fillStyle=night?'#1e2c38':c.color;pc.strokeStyle=night?'#57626a':'#2d4958';pc.lineWidth=2;pc.fillRect(x,y,c.pw,c.ph);pc.strokeRect(x,y,c.pw,c.ph);
 pc.fillStyle=night?'#bd1624':'#c23532';let r=Math.max(2.5,c.pw*.055),gap=c.pw*.375;pc.beginPath();pc.ellipse(c.cx-gap,y+c.ph*.7,r,r*.75,0,0,Math.PI*2);pc.ellipse(c.cx+gap,y+c.ph*.7,r,r*.75,0,0,Math.PI*2);pc.fill();
 if(night){pc.fillStyle='#ff3851';pc.beginPath();pc.ellipse(c.cx-gap,y+c.ph*.7,r*.55,r*.55,0,0,Math.PI*2);pc.ellipse(c.cx+gap,y+c.ph*.7,r*.55,r*.55,0,0,Math.PI*2);pc.fill()}
-{let plateW=c.pw*.292;pc.fillStyle=night?'#e9e7cc':'#edf1ec';pc.fillRect(c.cx-plateW/2,y+c.ph*.77,plateW,Math.max(3,plateW/4.73));pc.fillStyle='#202020';pc.fillRect(c.cx-plateW*.28,y+c.ph*.8,Math.max(1,plateW*.42),Math.max(1,plateW*.04))}}
+{let plateW=c.pw*.52/cfg.carWidth;pc.fillStyle=night?'#e9e7cc':'#edf1ec';pc.fillRect(c.cx-plateW/2,y+c.ph*.77,plateW,Math.max(3,plateW/4.73));pc.fillStyle='#202020';pc.fillRect(c.cx-plateW*.28,y+c.ph*.8,Math.max(1,plateW*.42),Math.max(1,plateW*.04))}}
 }
 function simCars(t){let ds=[38-(78-62)/3.6*t,64+(88-78)/3.6*t,93+(75-78)/3.6*t],xs=[.48,.76,.24],colors=['#6d8a9a','#bbb9ae','#376f86'];
 return ds.map((d,i)=>{d=Math.max(9,d);let pw=Math.min(W*.46,focal()*cfg.carWidth/d);return{d,pw,ph:pw*.64,cx:W*xs[i],cy:H*(.51+Math.min(.24,8/d)),color:colors[i],id:i}})}
@@ -330,58 +321,40 @@ function preddetToBox(p){const b=p.bbox;return{x:b[0],y:b[1],w:b[2],h:b[3],metho
 async function readDetections(mode){
   if(state==='sim'){
     return simCars((performance.now()-simT0)/1000).map(c=>({
-      x:c.cx-c.pw/2,y:c.cy-c.ph/2,w:c.pw,h:c.ph,method:'car',
-      lightsPx:c.pw*.75,lightsOuterPx:c.pw*.86,lightY:c.cy+c.ph*.2,
-      confidence:.98
+      x:c.cx-c.pw/2,y:c.cy-c.ph/2,w:c.pw,h:c.ph,method:'car',confidence:.98,
+      // Simulace má známou geometrii SPZ, i když je její obraz malý.
+      simPlate:{x:c.cx-c.pw*.52/cfg.carWidth/2,y:c.cy+c.ph*.27,w:c.pw*.52/cfg.carWidth,h:c.pw*.52/cfg.carWidth/4.73,confidence:1},
+      lightsPx:c.pw*.75,lightsOuterPx:c.pw*.86,lightY:c.cy+c.ph*.2
     }));
   }
-  // AI rozpoznává auta celoročně, také v noci. Červené páry pomohou, když AI selže.
+  // Všechny metody vyhodnocují TENTÝŽ snímek, nikoli různě staré obrazy.
+  const snapshot=document.createElement('canvas');snapshot.width=W;snapshot.height=H;
+  const ctx=snapshot.getContext('2d',{willReadFrequently:true});ctx.drawImage(photo,0,0);
   let cars=[];
   if(aiModel){
-    const preds=await aiModel.detect(photo,20,.52);
+    const preds=await aiModel.detect(snapshot,20,.52);
     cars=preds.filter(p=>['car','truck','bus'].includes(p.class)&&p.score>=.52&&p.bbox[2]>23&&p.bbox[3]>16).map(preddetToBox);
+    // Odstranit případné překrývající se detekce téhož auta z různých tříd.
+    cars.sort((a,b)=>b.confidence-a.confidence);
+    cars=cars.filter((car,i,all)=>!all.slice(0,i).some(other=>plateInter(car,other)/Math.max(1,car.w*car.h+other.w*other.h-plateInter(car,other))>.60));
   }else if(!aiLoadPromise){ensureModel().catch(()=>{});}
-  // AI SPZ běží odděleně od COCO-SSD, při selhání použijeme původní algoritmus.
-  if(cfg.plateMode!=='classic'){const plates=await getPlatesAI();if(cfg.plateMode!=='classic')attachAIPlates(cars,plates)}
-  const pairs=mode==='night'?detectRedPairs():[];
-  const unmatched=[];
-  for(const light of pairs){
-    let match=null,best=1e9,nearKnownCar=false;
-    for(const car of cars){
-      const bx=light.x+light.w/2,by=light.lightY,cx=car.x+car.w/2;
-      const near=bx>car.x-car.w*.12&&bx<car.x+car.w*1.12&&by>car.y+car.h*.20&&by<car.y+car.h*1.12;
-      if(!near)continue;
-      nearKnownCar=true;
-      // Světla musejí patřit STEJNÉMU vozidlu: zhruba uprostřed a na úrovni jeho zadní části.
-      const widthRatio=light.lightsOuterPx/Math.max(1,car.w);
-      const valid=widthRatio>.40&&widthRatio<1.08&&Math.abs(bx-cx)<car.w*.20&&by>car.y+car.h*.40&&by<car.y+car.h*.96;
-      if(!valid)continue;
-      const cost=Math.abs(bx-cx)/Math.max(1,car.w)+Math.abs(by-(car.y+car.h*.70))/Math.max(1,car.h);
-      if(cost<best){best=cost;match=car;}
-    }
-    if(match&&best<.55){
-      if(!match.lightsOuterPx||light.confidence>=(match.lightConfidence||0)){
-        match.lightsOuterPx=light.lightsOuterPx;
-        match.lightsPx=light.lightsPx;
-        match.lightY=light.lightY;
-        match.lightConfidence=light.confidence;
-      }
-    }else if(!nearKnownCar&&cfg.vehicleSource==='extended')unmatched.push(light);
-    // Nekompatibilní dvojice poblíž auta není nové auto ani důvod přepsat přesnější detekci AI.
-  }
-  return cars.concat(unmatched).slice(0,24);
+  if(cfg.plateMode!=='classic'&&cars.length){attachAIPlates(cars,await getPlatesAI(snapshot))}
+  if(mode==='night'&&cfg.vehicleSource!=='plate'&&cars.length)detectRedPairs(cars,ctx);
+  if(cfg.plateMode!=='ai')for(const car of cars)if(!car.aiPlate)car.classicPlate=plateCandidate(car,ctx);
+  // Žádná samostatná SPZ ani světlo nesmí přidat vozidlo.
+  return cars.slice(0,24);
 }
-function lightConfirmFrames(){return cfg.lightsSensitivity==='strict'?4:cfg.lightsSensitivity==='sensitive'?2:3}
+function lightConfirmFrames(){return cfg.lightsSensitivity==='strict'?4:3}
 function isConfirmedTrack(t){
   if(state==='sim')return true;
-  // AI rámeček se zobrazí po dvou navazujících potvrzeních, ne po jednom omylu.
-  if(t.source==='car')return (t.carStreak||0)>=2;
-  if(cfg.vehicleSource!=='extended')return false;
-  if(t.source==='plate')return (t.plateStreak||0)>=3;
-  return t.source==='lights'&&(t.lightStreak||0)>=lightConfirmFrames();
+  if(t.source!=='car'||(t.carStreak||0)<2)return false;
+  if(t.evidence==='plate')return (t.evidenceStreak||0)>=3;
+  if(cfg.vehicleSource==='plate')return false;
+  if(t.evidence==='lights')return activeMode==='night'&&(t.evidenceStreak||0)>=lightConfirmFrames();
+  return cfg.vehicleSource==='daywidth'&&activeMode==='day'&&t.evidence==='width'&&(t.evidenceStreak||0)>=2;
 }
-function detectRedPairs(){
-  const im=pc.getImageData(0,0,W,H).data,fw=W,fh=H;
+function detectRedPairs(cars,ctx){
+  const im=ctx.getImageData(0,0,W,H).data,fw=W,fh=H;
   const strict=cfg.lightsSensitivity==='strict',sensitive=cfg.lightsSensitivity==='sensitive';
   const top=Math.max(4,Math.round(fh*.29)),bottom=Math.min(fh-3,Math.round(fh*.91));
   const mask=new Uint8Array(fw*fh),minR=sensitive?94:strict?133:113;
@@ -397,11 +370,11 @@ function detectRedPairs(){
   const components=[],stack=new Int32Array(fw*fh),minArea=sensitive?3:strict?5:4;
   for(let y=top;y<bottom;y++)for(let x=3;x<fw-3;x++){
     const ix=y*fw+x;if(mask[ix]!==1)continue;
-    let n=0,head=0,count=0,sx=0,sy=0,minx=fw,miny=fh,maxx=0,maxy=0;
+    let n=0,head=0,count=0,sx=0,sy=0,sumR=0,minx=fw,miny=fh,maxx=0,maxy=0;
     mask[ix]=2;stack[n++]=ix;
     while(head<n){
       const k=stack[head++],xx=k%fw,yy=(k/fw)|0;
-      count++;sx+=xx;sy+=yy;minx=Math.min(minx,xx);miny=Math.min(miny,yy);maxx=Math.max(maxx,xx);maxy=Math.max(maxy,yy);
+      count++;sx+=xx;sy+=yy;sumR+=im[k*4];minx=Math.min(minx,xx);miny=Math.min(miny,yy);maxx=Math.max(maxx,xx);maxy=Math.max(maxy,yy);
       for(const zz of [k-1,k+1,k-fw,k+fw]){
         if(zz<0||zz>=mask.length||mask[zz]!==1)continue;
         const nx=zz%fw;if(Math.abs(nx-xx)>1)continue;mask[zz]=2;stack[n++]=zz;
@@ -409,7 +382,7 @@ function detectRedPairs(){
     }
     const bw=maxx-minx+1,bh=maxy-miny+1;
     if(count>=minArea&&count<1900&&bw<=Math.min(72,fw*.17)&&bh<=Math.min(45,fh*.065)){
-      components.push({x:sx/count,y:sy/count,area:count,w:bw,h:bh,minx,maxx,miny,maxy});
+      components.push({x:sx/count,y:sy/count,area:count,brightness:sumR/count,w:bw,h:bh,minx,maxx,miny,maxy});
     }
   }
   // Omezit kandidáty, jinak se z husté červené scény sestavují náhodné dvojice.
@@ -421,33 +394,48 @@ function detectRedPairs(){
     const wr=Math.max(left.w,right.w)/Math.max(1,Math.min(left.w,right.w));
     const hr=Math.max(left.h,right.h)/Math.max(1,Math.min(left.h,right.h));
     const lampSize=Math.max(2,(left.w+right.w)/2),relative=sep/lampSize,my=(left.y+right.y)/2,mx=(left.x+right.x)/2;
-    if(sep<Math.max(9,fw*.014)||sep>fw*.57||dy>Math.max(2.5,sep*(sensitive?.05:strict?.027:.035)))continue;
-    if(ar>(sensitive?2.7:strict?1.9:2.3)||wr>(sensitive?2.6:2.0)||hr>(sensitive?2.8:2.2))continue;
-    if(relative<(sensitive?1.7:2.2)||relative>(sensitive?19:strict?15:17))continue;
+    if(sep<Math.max(12,fw*.018)||sep>fw*.57||dy>Math.max(2,sep*.025))continue;
+    const br=Math.max(left.brightness,right.brightness)/Math.max(1,Math.min(left.brightness,right.brightness));
+    if(ar>1.65||wr>1.65||hr>1.65||br>1.45)continue;
+    if(relative<2.8||relative>14)continue;
     if(Math.abs(mx-fw/2)>roadHalfWidth(my)-Math.max(2,sep*.07))continue;
     // Rovnost výšky, podobná plocha a velikost + přiměřená rozteč.
     const score=dy/Math.max(1,sep)*2.6+Math.abs(Math.log(ar))*.32+Math.abs(Math.log(wr))*.24+
       Math.abs(Math.log(hr))*.13+Math.abs(Math.log(relative/8))*.16;
-    if(score>(sensitive?.80:strict?.46:.62))continue;
-    cand.push({i,j,score,sep,left,right});
+    if(score>.38)continue;
+    // Každé světlo musí ležet na opačné straně JEDNOHO spolehlivě rozpoznaného auta.
+    // Nejdřív se kontroluje geometrie vůči AI rámečku, až potom se párují kandidáti.
+    const outer=right.maxx-left.minx+1;
+    const matches=cars.map((car,k)=>{
+      const cx=car.x+car.w/2,cy=car.y+car.h*.70;
+      if(car.confidence<.65||outer/car.w<.58||outer/car.w>1.03||
+         Math.abs(mx-cx)>car.w*.11||my<car.y+car.h*.43||my>car.y+car.h*.94||
+         left.x<car.x-car.w*.025||right.x>car.x+car.w*1.025||
+         left.x>cx-car.w*.22||right.x<cx+car.w*.22)return null;
+      // Pokud je současně vidět SPZ, musí být mezi světly.
+      if(car.aiPlate){const px=car.aiPlate.x+car.aiPlate.w/2;if(px<left.x||px>right.x||Math.abs(px-mx)>car.w*.16)return null;}
+      return {k,cost:Math.abs(mx-cx)/car.w+Math.abs(my-cy)/car.h+Math.abs(outer/car.w-.85)*.35};
+    }).filter(Boolean).sort((a,b)=>a.cost-b.cost);
+    if(!matches.length||matches[1]&&matches[1].cost-matches[0].cost<.09)continue;
+    cand.push({i,j,score:score+matches[0].cost,sep,left,right,car:matches[0].k,outer});
   }
   cand.sort((a,b)=>a.score-b.score);
-  const used=new Set(),res=[];
+  const used=new Set(),usedCars=new Set();
   for(const c of cand){
-    if(used.has(c.i)||used.has(c.j))continue;
-    const mx=(c.left.x+c.right.x)/2,my=(c.left.y+c.right.y)/2,sep=c.sep;
-    const ww=Math.min(fw*.93,sep/.75),outerWidth=c.right.maxx-c.left.minx+1;
-    if(outerWidth>fw*.85)continue;
-    used.add(c.i);used.add(c.j);
-    res.push({x:Math.max(0,mx-ww/2),y:Math.max(0,my-ww*.62),w:ww,h:ww*.9,lightY:my,
-      lightsPx:sep,lightsOuterPx:outerWidth,method:'lights',confidence:Math.min(.90,Math.max(.46,.9-c.score*.42))});
-    if(res.length>=8)break;
+    if(used.has(c.i)||used.has(c.j)||usedCars.has(c.car))continue;
+    // Při dvou skoro stejně dobrých, různých párech raději neměřit.
+    const sameCar=cand.filter(other=>other.car===c.car);
+    if(sameCar[0]!==c||sameCar[1]&&sameCar[1].score-c.score<.10)continue;
+    used.add(c.i);used.add(c.j);usedCars.add(c.car);
+    const car=cars[c.car];
+    car.lightsPx=c.sep;car.lightsOuterPx=c.outer;car.lightY=(c.left.y+c.right.y)/2;
+    car.lightX1=c.left.minx;car.lightX2=c.right.maxx+1;
   }
-  return res;
 }
+
 // Vlastní automatické hledání světlé obdélníkové SPZ. Nejde o specializovaný AI model:
 // vyhledává se jasná spojitá plocha s poměrem stran a kontrastním písmem.
-function plateCandidate(b){
+function plateCandidate(b,ctx=pc){
   if(b.w<40||b.h<24)return null;
   let x0=Math.max(2,Math.floor(b.x+b.w*.22)),x1=Math.min(W-3,Math.ceil(b.x+b.w*.78));
   let y0=Math.max(2,Math.floor(b.y+b.h*.52)),y1=Math.min(H-3,Math.ceil(b.y+b.h*.94));
@@ -455,7 +443,7 @@ function plateCandidate(b){
   if(rw<19||rh<6)return null;
   // Omezení práce při velkém přiblížení.
   if(rw*rh>125000)return null;
-  const pixels=pc.getImageData(x0,y0,rw,rh).data;
+  const pixels=ctx.getImageData(x0,y0,rw,rh).data;
   const light=new Uint8Array(rw*rh),visited=new Uint8Array(rw*rh);
   let sum=0,nn=0;
   for(let yy=0;yy<rh;yy+=3)for(let xx=0;xx<rw;xx+=3){let k=(yy*rw+xx)*4;sum+=.299*pixels[k]+.587*pixels[k+1]+.114*pixels[k+2];nn++}
@@ -502,24 +490,30 @@ function plateCandidate(b){
   return best;
 }
 function makeDistance(det,track){
-  let widthPx=det.w,realWidth=cfg.carWidth,method='šířka auta',quality=.35;
-  const plateAI=cfg.plateMode!=='classic' && det.aiPlate?.confidence>=.42 && det.aiPlate?.w>=15 ? det.aiPlate : null;
-  const plate=plateAI || (cfg.plateMode!=='ai' ? plateCandidate(det) : null);
-  if(plate && plate.w>=15){
-    widthPx=plate.w;realWidth=.52;method=plateAI?'SPZ AI':'SPZ auto';quality=plateAI?.confidence>=.65?.82:.72;
-    det.plate=plate;
-  }else if(det.lightsOuterPx>=9){
-    widthPx=det.lightsOuterPx;realWidth=cfg.carWidth;method='krajní světla';quality=.46;
-  }else if(det.method==='lights' && det.lightsPx>=7){
-    widthPx=det.lightsPx;realWidth=cfg.lightsWidth;method='středy světel';quality=.28;
-  }else if(det.method==='lights')return null;
+  if(det.method!=='car')return null;
+  let widthPx,realWidth,method,quality,evidence;
+  const plateAI=cfg.plateMode!=='classic'&&det.aiPlate?.confidence>=.55&&det.aiPlate?.w>=15?det.aiPlate:null;
+  const plate=det.simPlate||plateAI||(cfg.plateMode!=='ai'?det.classicPlate:null);
+  if(plate&&(state==='sim'||plate.w>=15)){
+    widthPx=plate.w;realWidth=.52;method=state==='sim'?'SPZ (simulace)':plateAI?'SPZ AI':'SPZ auto';
+    quality=plateAI?.confidence>=.65?.82:.72;evidence='plate';det.plate=plate;
+  }else if(cfg.vehicleSource==='plate')return null;
+  else if(activeMode==='night'){
+    if(det.lightsOuterPx<12||!det.lightsOuterPx||det.lightsPx<12||!det.lightsPx)return null;
+    widthPx=det.lightsOuterPx;realWidth=cfg.carWidth;method='ověřená zadní světla';quality=.46;evidence='lights';
+  }else{
+    if(cfg.vehicleSource!=='daywidth'||det.confidence<.65)return null;
+    widthPx=det.w;realWidth=cfg.carWidth;method='šířka auta';quality=.35;evidence='width';
+  }
   const d=focal()*realWidth/Math.max(1,widthPx);
-  return {d,method,widthPx,realWidth,quality};
+  return {d,method,widthPx,realWidth,quality,evidence};
 }
 function matchAndUpdate(dets,now){
   const old=tracks.filter(t=>now-t.lastSeen<2200),assigned=new Set(),next=[];
   dets=dets.slice().sort((a,b)=>b.w-a.w);
   for(const d of dets){
+    const m=makeDistance(d);
+    if(!m||m.d<3||m.d>220)continue;
     let best=null,bestCost=Infinity;
     for(const t of old){
       if(assigned.has(t.id))continue;
@@ -528,12 +522,11 @@ function matchAndUpdate(dets,now){
       const cost=Math.hypot(dx,dy)/norm+Math.abs(Math.log(Math.max(1,d.w)/Math.max(1,t.box.w)))*.65;
       if(cost<bestCost){bestCost=cost;best=t;}
     }
-    const t=(best&&bestCost<(d.method==='lights'?.72:.95))?best:{id:nextId++,history:[],speed:null,method:'',seenCount:0};
+    const t=(best&&bestCost<(m.evidence==='lights'?.55:.85))?best:{id:nextId++,history:[],speed:null,method:'',seenCount:0};
     assigned.add(t.id);
-    const m=makeDistance(d,t);
-    if(!m||m.d<3||m.d>220)continue;
     // Při změně metody hrozí skok ve vzdálenosti. Z této změny se nesmí odvodit rychlost.
-    if(t.method&&t.method!==m.method){t.history=[];t.speed=null;}
+    const methodChanged=!!t.method&&t.method!==m.method;
+    if(methodChanged){t.history=[];t.speed=null;}
     const last=t.history.at(-1);
     if(last&&Math.abs(m.d-last.d)>Math.max(14,last.d*.30)){
       // Nesmyslný skok typicky znamená překrytí jiným vozidlem nebo chybnou SPZ.
@@ -545,18 +538,16 @@ function matchAndUpdate(dets,now){
     t.distance=ds[Math.floor(ds.length/2)];
     t.method=m.method;t.quality=m.quality;t.pixelWidth=m.widthPx;t.realWidth=m.realWidth;
     t.speed=estimateSpeed(t,ownMs());
-    t.box={x:d.x,y:d.y,w:d.w,h:d.h,lightsPx:d.lightsPx||0,lightsOuterPx:d.lightsOuterPx||0,lightY:d.lightY,plate:d.plate||null};
+    t.box={x:d.x,y:d.y,w:d.w,h:d.h,lightsPx:d.lightsPx||0,lightsOuterPx:d.lightsOuterPx||0,lightY:d.lightY,lightX1:d.lightX1,lightX2:d.lightX2,plate:d.plate||null};
     // Potvrzení je vázané na typ zdroje. Přechod SPZ/světla/AI neresetuje identitu,
     // ale nesmí převzít již získanou důvěru z jiného typu detekce.
-    const contiguous=t.source===d.method&&now-t.lastSeen<1650;
-    t.carStreak=d.method==='car'?(contiguous?(t.carStreak||0)+1:1):0;
-    t.plateStreak=d.method==='plate'?(contiguous?(t.plateStreak||0)+1:1):0;
-    t.lightOnly=d.method==='lights';
-    t.lightStreak=t.lightOnly?(contiguous?(t.lightStreak||0)+1:1):0;
-    t.source=d.method;
+    const contiguous=t.source===d.method&&now-t.lastSeen<4500&&t.frameSeq===seq-1&&!(methodChanged||last&&Math.abs(m.d-last.d)>Math.max(14,last.d*.30));
+    t.carStreak=contiguous?(t.carStreak||0)+1:1;
+    t.evidenceStreak=contiguous&&t.evidence===m.evidence?(t.evidenceStreak||0)+1:1;
+    t.evidence=m.evidence;t.frameSeq=seq;t.source=d.method;
     t.lastSeen=now;t.seenCount++;next.push(t);
   }
-  tracks=next.concat(old.filter(t=>!assigned.has(t.id)&&now-t.lastSeen<1150)).slice(0,24);
+  tracks=next.concat(old.filter(t=>!assigned.has(t.id)&&t.evidence!=='lights'&&now-t.lastSeen<1150)).slice(0,24);
   // Výběr auta pro hlídání odstupu je vždy automatický. Preferuje se střední pruh obrazu.
   const candidates=tracks.filter(t=>isConfirmedTrack(t)&&now-t.lastSeen<1250&&t.box.x<W*.53&&t.box.x+t.box.w>W*.47&&t.box.y+t.box.h>H*.32);
   candidates.sort((a,b)=>a.distance-b.distance);
@@ -565,7 +556,7 @@ function matchAndUpdate(dets,now){
 }
 function estimateSpeed(t,ego){let h=t.history.filter(x=>t.history.at(-1).time-x.time<=6500);if(state!=='sim'&&(t.pixelWidth<14||t.quality<.33))return null;if(h.length<4||h.at(-1).time-h[0].time<1800||ego===null)return null;let t0=h[0].time/1000,ts=0,ds=0,n=h.length;for(let p of h){ts+=p.time/1000-t0;ds+=p.d}let mt=ts/n,md=ds/n,cov=0,vt=0;for(let p of h){let z=p.time/1000-t0-mt;cov+=z*(p.d-md);vt+=z*z}if(vt<.1)return null;let slope=cov/vt,egos=h.map(x=>x.ego).filter(x=>x!==null),meanEgo=egos.length?egos.reduce((a,b)=>a+b,0)/egos.length:ego,speed=(meanEgo+slope)*3.6;if(speed<0||speed>210||Math.abs(slope)>40)return null;return speed}
 function label(s){return s===null||!Number.isFinite(s)?'—':Math.round(s).toString()}
-function updateHUD(){const ego=ownMs();E.own.innerHTML=label(ego===null?null:ego*3.6)+'<span class="unit">km/h</span>';if(state==='idle')E.gps.textContent='GPS: —';else if(state==='sim')E.gps.textContent='GPS: SIMULACE';else E.gps.textContent=gpsValid()?'GPS: ±'+Math.round(gps.accuracy)+' m':'GPS: ČEKÁM / NEPŘESNÁ';let lead=tracks.find(t=>t.id===selectedId);let d=lead?.distance??null;headwaySeconds=ego!==null&&ego>2.8&&d!==null?d/ego:null;E.dist.innerHTML=label(d)+'<span class="unit">m</span>';E.gap.innerHTML=(headwaySeconds===null?'—':headwaySeconds.toFixed(1))+'<span class="unit">s</span>';let inLane=lead&&Math.abs(lead.box.x+lead.box.w/2-W/2)<W*.19;let alert=headwaySeconds!==null&&headwaySeconds<cfg.gap&&lead&&isConfirmedTrack(lead)&&inLane&&lead.seenCount>=4&&lead.quality>=.35&&performance.now()-lead.lastSeen<1300&&state!=='idle';E.gap.classList.toggle('danger',!!alert);E.alert.classList.toggle('on',!!alert);if(alert&&performance.now()-lastAlarm>3800){lastAlarm=performance.now();if(cfg.sound)beep()}
+function updateHUD(){const ego=ownMs();E.own.innerHTML=label(ego===null?null:ego*3.6)+'<span class="unit">km/h</span>';if(state==='idle')E.gps.textContent='GPS: —';else if(state==='sim')E.gps.textContent='GPS: SIMULACE';else E.gps.textContent=gpsValid()?'GPS: ±'+Math.round(gps.accuracy)+' m':'GPS: ČEKÁM / NEPŘESNÁ';let lead=tracks.find(t=>t.id===selectedId&&isConfirmedTrack(t)&&performance.now()-t.lastSeen<1250);let d=lead?.distance??null;headwaySeconds=ego!==null&&ego>2.8&&d!==null?d/ego:null;E.dist.innerHTML=label(d)+'<span class="unit">m</span>';E.gap.innerHTML=(headwaySeconds===null?'—':headwaySeconds.toFixed(1))+'<span class="unit">s</span>';let inLane=lead&&Math.abs(lead.box.x+lead.box.w/2-W/2)<W*.19;let alert=headwaySeconds!==null&&headwaySeconds<cfg.gap&&lead&&isConfirmedTrack(lead)&&inLane&&lead.seenCount>=4&&lead.quality>=.35&&performance.now()-lead.lastSeen<1300&&state!=='idle';E.gap.classList.toggle('danger',!!alert);E.alert.classList.toggle('on',!!alert);if(alert&&performance.now()-lastAlarm>3800){lastAlarm=performance.now();if(cfg.sound)beep()}
 E.count.textContent=tracks.filter(t=>isConfirmedTrack(t)&&performance.now()-t.lastSeen<1200).length;let visible=tracks.filter(t=>isConfirmedTrack(t)&&performance.now()-t.lastSeen<1200).sort((a,b)=>a.distance-b.distance);E.obj.replaceChildren();if(!visible.length){let p=document.createElement('p');p.className='help';p.textContent=state==='idle'?'Nejsou žádná měření.':'Čekám na automatické rozpoznání SPZ, aut nebo světel…';E.obj.append(p)}for(let t of visible){let r=document.createElement('div');r.className='object';let inf=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div');title.className='objtitle';title.textContent=(selectedId===t.id?'◉ Auto před námi':'Rozpoznané vozidlo');meta.className='objmeta';meta.textContent=label(t.distance)+' m • '+t.method;inf.append(title,meta);let val=document.createElement('div');val.className='objval';val.append(document.createTextNode(label(t.speed)),document.createElement('br'));let small=document.createElement('small');small.textContent='km/h';val.append(small);r.append(inf,val);r.style.cursor='default';E.obj.append(r)}}
 function beep(){try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=690;g.gain.setValueAtTime(.0001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.13,audio.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.24);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.25);if(navigator.vibrate)navigator.vibrate([130,80,130])}catch(e){}}
 function drawOverlay(){
@@ -583,16 +574,16 @@ function drawOverlay(){
     if(b.plate){oc.strokeStyle='#ffdb86';oc.lineWidth=2;oc.strokeRect(b.plate.x,b.plate.y,b.plate.w,b.plate.h);}
     else if(b.lightsOuterPx>0){
       const cx=b.x+b.w/2,y=b.lightY??(b.y+b.h*.68);
-      oc.strokeStyle='#ffb870';oc.setLineDash([4,3]);oc.beginPath();oc.moveTo(cx-b.lightsOuterPx/2,y);oc.lineTo(cx+b.lightsOuterPx/2,y);oc.stroke();oc.setLineDash([]);
+      oc.strokeStyle='#ffb870';oc.setLineDash([4,3]);oc.beginPath();oc.moveTo(b.lightX1??(cx-b.lightsOuterPx/2),y);oc.lineTo(b.lightX2??(cx+b.lightsOuterPx/2),y);oc.stroke();oc.setLineDash([]);
     }
   }
   oc.restore();
 }
 let lastHUD=0;
-function loop(now){if(state==='idle')return;if(drawSource()){if(now-lastProcess>720&&!processBusy){lastProcess=now;processBusy=true;let newMode=chooseMode();if(newMode!==activeMode){activeMode=newMode;}E.mode.textContent='REŽIM: '+(activeMode==='night'?'NOC · AUTOMAT':'DEN · AUTOMAT');const runState=state,runMode=activeMode;readDetections(runMode).then(dets=>{if(state===runState&&activeMode===runMode)matchAndUpdate(dets,performance.now())}).catch(e=>{E.detail.textContent='Detekce: '+e.message}).finally(()=>{processBusy=false})}drawOverlay()}if(now-lastHUD>350){updateHUD();lastHUD=now}frameReq=requestAnimationFrame(loop)}
+function loop(now){if(state==='idle')return;if(drawSource()){if(now-lastProcess>720&&!processBusy){lastProcess=now;processBusy=true;let newMode=chooseMode();if(newMode!==activeMode){activeMode=newMode;tracks=[];selectedId=null;detectionEpoch++;}E.mode.textContent='REŽIM: '+(activeMode==='night'?'NOC · AUTOMAT':'DEN · AUTOMAT');const runState=state,runMode=activeMode,epoch=detectionEpoch;readDetections(runMode).then(dets=>{if(state===runState&&activeMode===runMode&&epoch===detectionEpoch)matchAndUpdate(dets,performance.now())}).catch(e=>{E.detail.textContent='Detekce: '+e.message}).finally(()=>{processBusy=false})}drawOverlay()}if(now-lastHUD>350){updateHUD();lastHUD=now}frameReq=requestAnimationFrame(loop)}
 $('cameraStart').addEventListener('click',()=>startCamera());$('simStart').addEventListener('click',()=>startSim());$('stop').addEventListener('click',stop);
 $('mute').addEventListener('click',()=>{$('sound').checked=!$('sound').checked;refreshCfg();updateMute()});function updateMute(){$('mute').textContent=$('sound').checked?'♪ Zvuk zapnut':'♪ Zvuk vypnut';$('mute').classList.toggle('active',$('sound').checked)}
-for(let id of ['mode','plateMode','gap','carWidth','lightsWidth','lightsSensitivity','vehicleSource','fov','sound'])$(id).addEventListener('change',()=>{refreshCfg();updateMute();if(id==='plateMode'){plateBoxes=[];plateBoxesAt=0;plateLoadFailed=false;tracks.forEach(t=>{t.history=[];t.speed=null});plateStatus(cfg.plateMode==='classic'?'Model SPZ: vypnutý (původní algoritmus)':(plateSession?'Model SPZ: AI připravena':'Model SPZ: čeká na načtení'));if(cfg.plateMode!=='classic'&&state==='camera')ensurePlateModel().catch(()=>{})}if(id==='lightsSensitivity'){tracks=tracks.filter(t=>!t.lightOnly);selectedId=null;}if(id==='vehicleSource'){tracks=[];selectedId=null;E.detail.textContent=cfg.vehicleSource==='verified'?'Auta: potvrzená AI':'Auta: rozšířené noční rozpoznání';}if(id==='mode'&&state==='camera')ensureModel().catch(()=>{})});
+for(let id of ['mode','plateMode','gap','carWidth','lightsWidth','lightsSensitivity','vehicleSource','fov','sound'])$(id).addEventListener('change',()=>{refreshCfg();updateMute();if(id==='plateMode'){plateBoxes=[];plateBoxesAt=0;plateLoadFailed=false;tracks.forEach(t=>{t.history=[];t.speed=null});plateStatus(cfg.plateMode==='classic'?'Model SPZ: vypnutý (původní algoritmus)':(plateSession?'Model SPZ: AI připravena':'Model SPZ: čeká na načtení'));if(cfg.plateMode!=='classic'&&state==='camera')ensurePlateModel().catch(()=>{})}if(['lightsSensitivity','vehicleSource','plateMode','mode','carWidth','lightsWidth','fov'].includes(id)){detectionEpoch++;tracks=[];selectedId=null;updateHUD();}if(id==='vehicleSource'){E.detail.textContent=cfg.vehicleSource==='plate'?'Měření: pouze SPZ':cfg.vehicleSource==='daywidth'?'Měření: SPZ, světla, šířka ve dne':'Měření: SPZ + ověřená světla';}if(id==='mode'&&state==='camera')ensureModel().catch(()=>{})});
 $('calibrate').addEventListener('click',()=>{
   if(state==='camera'&&ownMs()!==null&&ownMs()>1.4){msg('Kalibraci prováděj pouze při stání.');return;}
   const t=tracks.find(t=>t.id===selectedId);
@@ -616,7 +607,7 @@ window.addEventListener('resize',()=>{
   if(Math.abs(Math.log(newAspect/stageAspect))<.20&&nextOrientation===stageOrientation)return;
   const oldOrientation=stageOrientation;W=w;H=h;stageAspect=newAspect;stageOrientation=nextOrientation;
   photo.width=overlay.width=W;photo.height=overlay.height=H;
-  activateCalibration();tracks=[];selectedId=null;processBusy=false;updateFocal();updateHUD();
+  activateCalibration();tracks=[];selectedId=null;detectionEpoch++;updateFocal();updateHUD();
   if(oldOrientation!==nextOrientation)msg(calibFocal?'Načtena uložená kalibrace pro '+(nextOrientation==='portrait'?'výšku.':'šířku.'):'Pro tuto orientaci kalibrace zatím chybí. Použije se odhad optiky.');
 });
 window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(x=>x.stop())});
